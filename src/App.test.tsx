@@ -422,3 +422,25 @@ it('backup import asks before replacing, and reports bad files', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Clients' }));
   expect(await screen.findByText('Quinn Sample')).toBeInTheDocument();
 });
+
+it('adds a to-do straight on the To Do tab, with or without a client', async () => {
+  const { addClient } = await import('./db/clients');
+  await addClient({ name: 'Drew Placeholder' });
+  window.location.hash = '#/todo';
+  render(<App />);
+  const box = await screen.findByLabelText('New to-do');
+  expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+
+  fireEvent.change(box, { target: { value: 'Order resistance bands' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  expect(await screen.findByText('Order resistance bands')).toBeInTheDocument();
+  await waitFor(() => expect(box).toHaveValue('')); // cleared, ready for the next one
+  expect(await screen.findByLabelText('1 to do')).toBeInTheDocument();
+
+  await waitFor(() => expect(screen.getByRole('option', { name: 'Drew Placeholder' })).toBeInTheDocument());
+  fireEvent.change(screen.getByLabelText('Client (optional)'), { target: { value: screen.getByRole<HTMLOptionElement>('option', { name: 'Drew Placeholder' }).value } });
+  fireEvent.change(box, { target: { value: 'Send new program' } });
+  fireEvent.submit(box.closest('form')!); // pressing Return adds it too
+  expect(await screen.findByText(/Drew Placeholder · Created /)).toBeInTheDocument();
+  expect(await screen.findByLabelText('2 to do')).toBeInTheDocument();
+});

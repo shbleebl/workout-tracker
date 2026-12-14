@@ -222,3 +222,10 @@ describe('supersets added during a session', () => {
     expect(await db.supersets.count()).toBe(1); // still in the program
   });
 });
+
+it('adds a to-do typed on the To Do tab', async () => {
+  const { addTodo } = await import('./todos');
+  await expect(addTodo('   ')).rejects.toThrow();
+  const t = await addTodo('  Call the gym about the cable machine ');
+  expect(t).toMatchObject({ text: 'Call the gym about the cable machine', clientId: null, sessionId: null, done: 0 });
+});

@@ -22,3 +22,12 @@ export async function setTodoDone(id: string, done: boolean) {
 export async function deleteTodo(id: string) {
   await db.todos.delete(id);
 }
+
+/** Adds a to-do typed on the To Do tab (not from a session). Client is optional. */
+export async function addTodo(text: string, clientId: string | null = null) {
+  const t = text.trim();
+  if (!t) throw new Error('Type the to-do first');
+  const todo = { id: crypto.randomUUID(), text: t, clientId, sessionId: null, done: 0 as const, createdAt: Date.now(), doneAt: null };
+  await db.todos.add(todo);
+  return todo;
+}

@@ -138,6 +138,22 @@ export interface DayClient {
   createdAt: number;
 }
 
+/** A client photo. Stored on the device only, never uploaded. */
+export interface Photo {
+  id: string;
+  clientId: string;
+  /** The photo's date, "YYYY-MM-DD" (defaults to the day it was added; can be changed). */
+  date: string;
+  note: string;
+  /** JPEG, longest side about 1600 px. */
+  blob: Blob;
+  /** Small JPEG (about 400 px) for the grid, so it loads quickly. */
+  thumb: Blob;
+  width: number;
+  height: number;
+  createdAt: number;
+}
+
 export class WorkoutDB extends Dexie {
   clients!: EntityTable<Client, 'id'>;
   programs!: EntityTable<Program, 'id'>;
@@ -146,6 +162,7 @@ export class WorkoutDB extends Dexie {
   sessions!: EntityTable<Session, 'id'>;
   todos!: EntityTable<Todo, 'id'>;
   dayClients!: EntityTable<DayClient, 'id'>;
+  photos!: EntityTable<Photo, 'id'>;
 
   constructor(name = 'workout-tracker') {
     super(name);
@@ -205,6 +222,7 @@ export class WorkoutDB extends Dexie {
           }),
       );
     this.version(8).stores({ dayClients: 'id, date, clientId' });
+    this.version(9).stores({ photos: 'id, clientId, date' });
   }
 }
 

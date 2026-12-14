@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { getClient, setArchived, updateClient } from '../db/clients';
 import { createProgram, listPrograms } from '../db/programs';
 import { ClientForm } from '../components/ClientForm';
+import { ClientPhotos } from '../components/ClientPhotos';
 import { NameSheet, Sheet } from '../components/Sheet';
 import { listSessions, progress, startSession } from '../db/sessions';
 import { navigate } from '../lib/route';
@@ -163,6 +164,8 @@ export function ClientScreen({ id }: { id: string }) {
           </button>
         )}
       </div>
+
+      <ClientPhotos clientId={client.id} />
 
       {choosingProgram && programs && (
         <Sheet title="Start session" onCancel={() => setChoosingProgram(false)}>

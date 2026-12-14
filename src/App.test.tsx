@@ -8,7 +8,7 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 beforeEach(async () => {
   window.location.hash = '';
-  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear(), db.dayClients.clear()]);
+  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear(), db.dayClients.clear(), db.photos.clear()]);
 });
 
 it('switches between the main screens', async () => {
@@ -342,4 +342,40 @@ it('plans today and tomorrow, and starts a session from the Today list', async (
   await waitFor(() => expect(screen.queryByText('Casey Testperson')).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));
   expect(await screen.findByRole('heading', { name: 'Day A' })).toBeInTheDocument();
+});
+
+it('shows, edits and deletes client photos', async () => {
+  const { addClient } = await import('./db/clients');
+  const { addPhoto } = await import('./db/photos');
+  const c = await addClient({ name: 'Jamie Placeholder' });
+  const blob = new Blob(['placeholder'], { type: 'image/jpeg' });
+  await addPhoto(c.id, { blob, thumb: blob, width: 10, height: 10, date: '2026-10-01', note: 'Front' });
+  await addPhoto(c.id, { blob, thumb: blob, width: 10, height: 10, date: '2026-12-01', note: '' });
+
+  window.location.hash = `#/clients/${c.id}`;
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Photos (2)' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Take photo' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Choose from library' })).toBeInTheDocument();
+
+  // Newest first; open it and step to the older one
+  const thumbs = screen.getAllByRole('button', { name: /^Photo from / });
+  expect(thumbs[0]).toHaveAccessibleName(/Dec 1, 2026/);
+  fireEvent.click(thumbs[0]);
+  const viewer = screen.getByRole('dialog', { name: 'Photo' });
+  expect(within(viewer).getByText(/1 of 2/)).toBeInTheDocument();
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Older photo' }));
+  expect(within(viewer).getByText('Front')).toBeInTheDocument();
+
+  // Edit the note
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Edit' }));
+  const edit = screen.getByRole('dialog', { name: 'Edit photo' });
+  fireEvent.change(within(edit).getByLabelText('Note (optional)'), { target: { value: 'Front, relaxed' } });
+  fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
+  expect(await within(viewer).findByText('Front, relaxed')).toBeInTheDocument();
+
+  // Delete it (after confirming)
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Delete' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete photo' }));
+  expect(await screen.findByRole('heading', { name: 'Photos (1)' })).toBeInTheDocument();
 });

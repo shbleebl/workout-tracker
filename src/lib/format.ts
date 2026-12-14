@@ -47,16 +47,20 @@ interface Targets {
   distanceUnit: DistanceUnit;
 }
 
-/** A one-line summary like "3 × 10 @ 135 lb". */
-export function formatTarget(t: Targets): string {
+/**
+ * A one-line summary like "3 × 10 @ 135 lb". Inside a superset the rounds are
+ * shown on the superset, so `withSets: false` leaves out the "3 × ".
+ */
+export function formatTarget(t: Targets, { withSets = true } = {}): string {
+  const sets = withSets ? `${t.sets} × ` : '';
   switch (t.type) {
     case 'weight':
-      return `${t.sets} × ${t.reps} @ ${t.weightMode === 'label' ? t.weightLabel : `${formatNumber(t.weightLb)} lb`}`;
+      return `${sets}${t.reps} @ ${t.weightMode === 'label' ? t.weightLabel : `${formatNumber(t.weightLb)} lb`}`;
     case 'bodyweight':
-      return `${t.sets} × ${t.reps} reps`;
+      return `${sets}${t.reps} reps`;
     case 'time':
-      return `${t.sets} × ${formatDuration(t.seconds)}`;
+      return `${sets}${formatDuration(t.seconds)}`;
     case 'distance':
-      return `${t.sets} × ${formatNumber(t.distance)} ${unitLabels[t.distanceUnit]}`;
+      return `${sets}${formatNumber(t.distance)} ${unitLabels[t.distanceUnit]}`;
   }
 }

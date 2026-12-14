@@ -12,10 +12,15 @@ import {
   renameProgram,
   updateExercise,
   weightLabelsForClient,
+  addSuperset,
+  updateSuperset,
+  deleteSuperset,
+  listProgramItems,
+  moveItem,
 } from './programs';
 
 beforeEach(async () => {
-  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear()]);
+  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear()]);
 });
 
 const ex = (name: string, extra: Partial<typeof defaultExercise> = {}) => ({ ...defaultExercise, name, ...extra });
@@ -111,4 +116,100 @@ it('saves notes for each exercise', async () => {
   expect(e.notes).toBe('Seat 4, feet high');
   await updateExercise(e.id, ex('Leg press', { notes: 'Seat 5' }));
   expect((await listExercises(p.id))[0].notes).toBe('Seat 5');
+});
+
+// Shorthand: the program as text, e.g. ['Squat', '[Push-up, Pull-up]', 'Plank']
+async function layout(programId: string) {
+  return (await listProgramItems(programId)).map((i) =>
+    i.kind === 'exercise' ? i.exercise.name : `[${i.exercises.map((e) => e.name).join(', ')}]`,
+  );
+}
+
+describe('supersets', () => {
+  it('groups exercises in a superset between regular exercises', async () => {
+    const p = await createProgram('client-1', 'Day A');
+    await addExercise(p.id, ex('Squat'));
+    const s = await addSuperset(p.id, { rounds: 3, restSeconds: 90 });
+    await addExercise(p.id, ex('Push-up', { groupId: s.id, type: 'bodyweight' }));
+    await addExercise(p.id, ex('Goblet squat', { groupId: s.id }));
+    await addExercise(p.id, ex('Pull-up', { groupId: s.id, type: 'bodyweight' }));
+    await addExercise(p.id, ex('Plank', { type: 'time' }));
+
+    expect(await layout(p.id)).toEqual(['Squat', '[Push-up, Goblet squat, Pull-up]', 'Plank']);
+    expect((await listExercises(p.id)).map((e) => e.name)).toEqual(['Squat', 'Push-up', 'Goblet squat', 'Pull-up', 'Plank']);
+    expect((await listPrograms('client-1'))[0].exerciseCount).toBe(5);
+
+    await updateSuperset(s.id, { rounds: 4, restSeconds: 0 });
+    expect(await db.supersets.get(s.id)).toMatchObject({ rounds: 4, restSeconds: 0 });
+  });
+
+  it('moves a whole superset, and exercises within it', async () => {
+    const p = await createProgram('client-1', 'Day A');
+    await addExercise(p.id, ex('Squat'));
+    const s = await addSuperset(p.id);
+    const a = await addExercise(p.id, ex('A', { groupId: s.id }));
+    await addExercise(p.id, ex('B', { groupId: s.id }));
+
+    await moveItem(p.id, s.id, -1);
+    expect(await layout(p.id)).toEqual(['[A, B]', 'Squat']);
+    await moveExercise(a.id, 1);
+    expect(await layout(p.id)).toEqual(['[B, A]', 'Squat']);
+  });
+
+  it('moves an exercise into and out of a superset', async () => {
+    const p = await createProgram('client-1', 'Day A');
+    const s = await addSuperset(p.id);
+    const sq = await addExercise(p.id, ex('Squat'));
+    await addExercise(p.id, ex('Lunge'));
+
+    await updateExercise(sq.id, ex('Squat', { groupId: s.id }));
+    expect(await layout(p.id)).toEqual(['[Squat]', 'Lunge']);
+    await updateExercise(sq.id, ex('Squat', { groupId: null }));
+    expect(await layout(p.id)).toEqual(['[]', 'Lunge', 'Squat']);
+  });
+
+  it('deletes a superset, keeping or deleting its exercises', async () => {
+    const p = await createProgram('client-1', 'Day A');
+    await addExercise(p.id, ex('First'));
+    const s1 = await addSuperset(p.id);
+    await addExercise(p.id, ex('A', { groupId: s1.id }));
+    await addExercise(p.id, ex('B', { groupId: s1.id }));
+    await addExercise(p.id, ex('Last'));
+
+    await deleteSuperset(s1.id, true);
+    expect(await layout(p.id)).toEqual(['First', 'A', 'B', 'Last']);
+
+    const s2 = await addSuperset(p.id);
+    await addExercise(p.id, ex('C', { groupId: s2.id }));
+    await deleteSuperset(s2.id, false);
+    expect(await layout(p.id)).toEqual(['First', 'A', 'B', 'Last']);
+    expect(await db.supersets.count()).toBe(0);
+  });
+
+  it('can add a superset in place of an exercise', async () => {
+    const p = await createProgram('client-1', 'Day A');
+    await addExercise(p.id, ex('First'));
+    const mid = await addExercise(p.id, ex('Middle'));
+    await addExercise(p.id, ex('Last'));
+    const s = await addSuperset(p.id, undefined, mid.id);
+    await updateExercise(mid.id, ex('Middle', { groupId: s.id }));
+    expect(await layout(p.id)).toEqual(['First', '[Middle]', 'Last']);
+  });
+
+  it('deleting a program removes its supersets', async () => {
+    const p = await createProgram('client-1', 'Day A');
+    const s = await addSuperset(p.id);
+    await addExercise(p.id, ex('A', { groupId: s.id }));
+    await deleteProgram(p.id);
+    expect(await db.supersets.count()).toBe(0);
+    expect(await db.exercises.count()).toBe(0);
+  });
+});
+
+it('stores an optional default rest time', async () => {
+  const p = await createProgram('client-1', 'Day A');
+  const none = await addExercise(p.id, ex('Squat'));
+  const rest = await addExercise(p.id, ex('Bench', { restSeconds: 90 }));
+  expect(none.restSeconds).toBe(0);
+  expect(rest.restSeconds).toBe(90);
 });

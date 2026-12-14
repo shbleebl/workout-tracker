@@ -144,7 +144,8 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
   position: fixed; inset: 0; z-index: 10;
   background: rgba(15, 20, 30, 0.4);
   display: flex; align-items: flex-start; justify-content: center;
-  padding-top: 8vh;
+  padding: 4vh 0;
+  overflow-y: auto;
 }
 .sheet { width: min(560px, 92vw); background: var(--card); border-radius: 20px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.25); }
 .field { display: block; margin-bottom: 16px; }
@@ -208,3 +209,14 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .field-in-grid { margin-bottom: 0; }
 .field-in-grid input { height: 64px; font-size: 1.2rem; font-weight: 600; }
 .exercise-notes { font-size: 0.9rem; color: var(--muted); white-space: pre-wrap; }
+.hint { margin: -4px 0 16px; }
+
+/* ---- Supersets ---- */
+.add-row { display: flex; gap: 12px; margin-top: 16px; }
+.add-row .btn { flex: 1; }
+.superset { border-left: 6px solid var(--primary); background: #f5f8ff; }
+.superset-header { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.superset-list { list-style: none; margin: 0 12px 0 28px; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.superset-list li + li { border-top: 1px solid var(--border); }
+.exercise-num-sub { width: auto; min-width: 44px; padding: 0 8px; }
+.btn-add-inside { margin: 10px 12px 12px 28px; border-style: dashed; color: var(--primary); }

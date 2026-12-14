@@ -31,7 +31,11 @@ export type WeightMode = 'lb' | 'label';
 export interface ProgramExercise {
   id: string;
   programId: string;
-  position: number; // order within the program, smallest first
+  // The superset this exercise belongs to, or null for a regular exercise.
+  groupId: string | null;
+  // Order, smallest first: within the program for regular exercises (shared
+  // with supersets), or within its superset for superset exercises.
+  position: number;
   name: string;
   type: ExerciseType;
   sets: number;
@@ -43,6 +47,19 @@ export interface ProgramExercise {
   distance: number; // distance
   distanceUnit: DistanceUnit;
   notes: string; // e.g. machine settings: "Seat 4, arms 2"
+  restSeconds: number; // default rest after a set; 0 = no default. Unused inside a superset.
+  createdAt: number;
+  updatedAt: number;
+}
+
+// A group of exercises done back to back, then rest, repeated for `rounds`.
+// Its exercises point to it with groupId. Their own `sets` is not used.
+export interface Superset {
+  id: string;
+  programId: string;
+  position: number; // shares the order with the program's regular exercises
+  rounds: number;
+  restSeconds: number; // rest after each full round; 0 = no rest
   createdAt: number;
   updatedAt: number;
 }
@@ -51,6 +68,7 @@ export class WorkoutDB extends Dexie {
   clients!: EntityTable<Client, 'id'>;
   programs!: EntityTable<Program, 'id'>;
   exercises!: EntityTable<ProgramExercise, 'id'>;
+  supersets!: EntityTable<Superset, 'id'>;
 
   constructor(name = 'workout-tracker') {
     super(name);
@@ -84,6 +102,18 @@ export class WorkoutDB extends Dexie {
           ex.notes ??= '';
         }),
     );
+    // Version 5: supersets, and an optional default rest time per exercise.
+    this.version(5)
+      .stores({ supersets: 'id, programId', exercises: 'id, programId, groupId' })
+      .upgrade((tx) =>
+        tx
+          .table('exercises')
+          .toCollection()
+          .modify((ex) => {
+            ex.groupId ??= null;
+            ex.restSeconds ??= 0;
+          }),
+      );
   }
 }
 

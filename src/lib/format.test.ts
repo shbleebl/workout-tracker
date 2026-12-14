@@ -26,6 +26,7 @@ it('summarizes targets for each exercise type', () => {
   const t = { ...defaultExercise, sets: 3, reps: 10, weightLb: 135, seconds: 45, distance: 1.5 };
   expect(formatTarget({ ...t, type: 'weight' })).toBe('3 × 10 @ 135 lb');
   expect(formatTarget({ ...t, type: 'weight', weightMode: 'label', weightLabel: 'Red band' })).toBe('3 × 10 @ Red band');
+  expect(formatTarget({ ...t, type: 'weight' }, { withSets: false })).toBe('10 @ 135 lb');
   expect(formatTarget({ ...t, type: 'bodyweight' })).toBe('3 × 10 reps');
   expect(formatTarget({ ...t, type: 'time' })).toBe('3 × 0:45');
   expect(formatTarget({ ...t, type: 'distance' })).toBe('3 × 1.5 mi');

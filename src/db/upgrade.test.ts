@@ -12,7 +12,7 @@ it('upgrades exercises saved before typed weights and notes existed', async () =
 
   const db = new WorkoutDB(name);
   const ex = await db.exercises.get('e1');
-  expect(ex).toMatchObject({ name: 'Squat', weightLb: 135, weightMode: 'lb', weightLabel: '', notes: '' });
+  expect(ex).toMatchObject({ name: 'Squat', weightLb: 135, weightMode: 'lb', weightLabel: '', notes: '', groupId: null, restSeconds: 0 });
   db.close();
   await Dexie.delete(name);
 });

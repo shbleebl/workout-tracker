@@ -8,7 +8,7 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 beforeEach(async () => {
   window.location.hash = '';
-  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear()]);
+  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear()]);
 });
 
 it('switches between the main screens', async () => {
@@ -126,4 +126,88 @@ it('builds a program with exercises of different types', async () => {
   // Back on the client page the program shows its count
   fireEvent.click(screen.getByRole('button', { name: '‹ Casey Test' }));
   expect(await screen.findByText('3 exercises')).toBeInTheDocument();
+});
+
+it('builds a superset and sets a default rest', async () => {
+  window.location.hash = '#/clients';
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add client' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Riley Mock' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ New program' }));
+  fireEvent.change(screen.getByLabelText('Program name'), { target: { value: 'Circuit' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  // Regular exercise with a 1:30 default rest
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add exercise' }));
+  let dialog = screen.getByRole('dialog', { name: 'Add exercise' });
+  fireEvent.change(within(dialog).getByLabelText('Exercise'), { target: { value: 'Deadlift' } });
+  const rest = within(dialog).getByLabelText(/^Default rest/);
+  expect(rest).toHaveValue('Off');
+  fireEvent.focus(rest);
+  fireEvent.change(rest, { target: { value: '1:30' } });
+  fireEvent.blur(rest);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText(/rest 1:30/)).toBeInTheDocument();
+
+  // Superset: 3 rounds, 1:00 rest by default
+  fireEvent.click(screen.getByRole('button', { name: '+ Add superset' }));
+  dialog = await screen.findByRole('dialog', { name: 'Superset' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('3 rounds · rest 1:00 after each round')).toBeInTheDocument();
+
+  for (const name of ['Push-up', 'Air squat']) {
+    fireEvent.click(screen.getByRole('button', { name: '+ Add to superset' }));
+    dialog = screen.getByRole('dialog', { name: 'Add to superset' });
+    // Sets, rest and the Regular/Superset switch are hidden inside a superset
+    expect(within(dialog).queryByLabelText('Sets')).toBeNull();
+    expect(within(dialog).queryByRole('radio', { name: 'Regular exercise' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Bodyweight' }));
+    fireEvent.change(within(dialog).getByLabelText('Exercise'), { target: { value: name } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await screen.findByRole('button', { name: `Edit ${name}` });
+  }
+  expect(screen.getByText('2A')).toBeInTheDocument();
+  expect(screen.getByText('2B')).toBeInTheDocument();
+  expect(screen.getAllByText(/^10 reps · Bodyweight/)).toHaveLength(2);
+});
+
+it('has one Superset choice that joins the nearest superset or makes one', async () => {
+  window.location.hash = '#/clients';
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add client' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam Fake' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ New program' }));
+  fireEvent.change(screen.getByLabelText('Program name'), { target: { value: 'Day B' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  async function addRegular(name: string) {
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add exercise' }));
+    const d = screen.getByRole('dialog', { name: 'Add exercise' });
+    fireEvent.change(within(d).getByLabelText('Exercise'), { target: { value: name } });
+    fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+    await screen.findByRole('button', { name: `Edit ${name}` });
+  }
+  await addRegular('Row');
+  await addRegular('Press');
+
+  // No supersets yet: choosing Superset makes one in Row's place
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Row' }));
+  let d = screen.getByRole('dialog', { name: 'Edit exercise' });
+  const radios = within(d).getAllByRole('radio').map((r) => r.textContent);
+  expect(radios.filter((t) => t?.startsWith('Superset'))).toEqual(['Superset']);
+  fireEvent.click(within(d).getByRole('radio', { name: 'Superset' }));
+  expect(within(d).getByText(/Makes a new superset/)).toBeInTheDocument();
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('1A')).toBeInTheDocument();
+
+  // Press joins the superset above it
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Press' }));
+  d = screen.getByRole('dialog', { name: 'Edit exercise' });
+  fireEvent.click(within(d).getByRole('radio', { name: 'Superset' }));
+  expect(within(d).getByText(/Joins the superset above it/)).toBeInTheDocument();
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('1B')).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /^Edit superset/ })).toHaveLength(1);
 });

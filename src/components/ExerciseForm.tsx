@@ -13,7 +13,21 @@ interface Props {
   onSave: (input: ExerciseInput) => Promise<void>;
   onCancel: () => void;
   onDelete?: () => void;
+  /**
+   * Which superset "Superset" puts the exercise in: an existing superset's id,
+   * or NEW_SUPERSET to make one. The hint says which, e.g. "Joins the superset above".
+   */
+  supersetTarget: { id: string; hint: string };
+  /** Hide the Regular / Superset switch (used by "Add to superset"). */
+  lockSuperset?: boolean;
 }
+
+/** groupId value meaning "make a new superset for this exercise when saving". */
+export const NEW_SUPERSET = 'new';
+
+/** Rest shows "Off" at 0, otherwise min:sec. */
+const formatRest = (s: number) => (s > 0 ? formatDuration(s) : 'Off');
+const parseRest = (text: string) => (/^(off|none|-|)$/i.test(text.trim()) ? 0 : parseDuration(text));
 
 const weightModes: { value: WeightMode; label: string }[] = [
   { value: 'lb', label: 'Weight in pounds' },
@@ -27,8 +41,19 @@ const units: { value: DistanceUnit; label: string }[] = [
 ];
 
 /** Add or edit one exercise: name, type, and the targets for that type. */
-export function ExerciseForm({ title, initial, nameSuggestions, weightLabelSuggestions, onSave, onCancel, onDelete }: Props) {
-  const [ex, setEx] = useState<ExerciseInput>(initial ?? defaultExercise);
+export function ExerciseForm({
+  title,
+  initial,
+  nameSuggestions,
+  weightLabelSuggestions,
+  onSave,
+  onCancel,
+  onDelete,
+  supersetTarget,
+  lockSuperset = false,
+}: Props) {
+  const [ex, setEx] = useState<ExerciseInput>({ ...defaultExercise, ...initial });
+  const inSuperset = ex.groupId !== null;
   const [error, setError] = useState('');
   const listId = useId();
   const labelListId = useId();
@@ -51,7 +76,7 @@ export function ExerciseForm({ title, initial, nameSuggestions, weightLabelSugge
       <label className="field">
         <span>Exercise</span>
         <input
-          autoFocus={!initial}
+          autoFocus={!initial?.name}
           value={ex.name}
           onChange={(e) => {
             set('name', e.target.value);
@@ -101,8 +126,31 @@ export function ExerciseForm({ title, initial, nameSuggestions, weightLabelSugge
         </div>
       )}
 
+      {!lockSuperset && (
+      <div className="segmented" role="radiogroup" aria-label="Superset">
+        {[
+          { value: false, label: 'Regular exercise' },
+          { value: true, label: 'Superset' },
+        ].map((c) => (
+          <button
+            key={c.label}
+            type="button"
+            role="radio"
+            aria-checked={inSuperset === c.value}
+            className={inSuperset === c.value ? 'selected' : ''}
+            onClick={() => set('groupId', c.value ? supersetTarget.id : null)}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      )}
+      {inSuperset && ex.groupId !== initial?.groupId && <p className="muted hint">{supersetTarget.hint}</p>}
+
       <div className="stepper-grid">
-        <Stepper label="Sets" value={ex.sets} step={1} min={1} inputMode="numeric" onChange={(v) => set('sets', v)} />
+        {!inSuperset && (
+          <Stepper label="Sets" value={ex.sets} step={1} min={1} inputMode="numeric" onChange={(v) => set('sets', v)} />
+        )}
         {(ex.type === 'weight' || ex.type === 'bodyweight') && (
           <Stepper label="Reps" value={ex.reps} step={1} inputMode="numeric" onChange={(v) => set('reps', v)} />
         )}
@@ -170,7 +218,20 @@ export function ExerciseForm({ title, initial, nameSuggestions, weightLabelSugge
             </div>
           </>
         )}
+        {!inSuperset && (
+          <Stepper
+            label="Default rest (optional)"
+            value={ex.restSeconds}
+            step={15}
+            format={formatRest}
+            parse={parseRest}
+            inputMode="text"
+            suffix="min:sec"
+            onChange={(v) => set('restSeconds', v)}
+          />
+        )}
       </div>
+      {inSuperset && <p className="muted hint">Rounds and rest are set on the superset.</p>}
 
       <label className="field">
         <span>Notes (optional)</span>

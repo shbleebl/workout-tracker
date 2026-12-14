@@ -1,38 +1,52 @@
-import { useState } from 'react';
 import { TodayScreen } from './screens/TodayScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
+import { ClientScreen } from './screens/ClientScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { UpdateBanner } from './components/UpdateBanner';
+import { navigate, useRoute, type Route } from './lib/route';
 
-const tabs = [
-  { id: 'today', label: 'Today', Screen: TodayScreen },
-  { id: 'clients', label: 'Clients', Screen: ClientsScreen },
-  { id: 'settings', label: 'Settings', Screen: SettingsScreen },
-] as const;
+const tabs: { label: string; route: Route; matches: Route['name'][] }[] = [
+  { label: 'Today', route: { name: 'today' }, matches: ['today'] },
+  { label: 'Clients', route: { name: 'clients' }, matches: ['clients', 'client'] },
+  { label: 'Settings', route: { name: 'settings' }, matches: ['settings'] },
+];
 
-type TabId = (typeof tabs)[number]['id'];
+function CurrentScreen({ route }: { route: Route }) {
+  switch (route.name) {
+    case 'clients':
+      return <ClientsScreen />;
+    case 'client':
+      return <ClientScreen key={route.id} id={route.id} />;
+    case 'settings':
+      return <SettingsScreen />;
+    default:
+      return <TodayScreen />;
+  }
+}
 
 export function App() {
-  const [tab, setTab] = useState<TabId>('today');
-  const { Screen } = tabs.find((t) => t.id === tab)!;
+  const route = useRoute();
 
   return (
     <div className="app">
       <nav className="sidebar" aria-label="Main">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            className={`nav-btn ${t.id === tab ? 'active' : ''}`}
-            aria-current={t.id === tab ? 'page' : undefined}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
+        {tabs.map((t) => {
+          const active = t.matches.includes(route.name);
+          return (
+            <button
+              key={t.label}
+              className={`nav-btn ${active ? 'active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => navigate(t.route)}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </nav>
       <main className="content">
         <UpdateBanner />
-        <Screen />
+        <CurrentScreen route={route} />
       </main>
     </div>
   );

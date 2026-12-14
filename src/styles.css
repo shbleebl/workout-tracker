@@ -92,3 +92,63 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
   .sidebar { flex-direction: row; width: auto; border-right: none; border-top: 1px solid var(--border); }
   .nav-btn { flex: 1; text-align: center; }
 }
+
+/* ---- Screens and lists ---- */
+.screen-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.screen-header h1 { margin: 0; }
+.header-actions { display: flex; gap: 12px; }
+.btn-back { border: none; background: transparent; color: var(--primary); padding: 0 8px; margin: -8px 0 8px -8px; }
+.btn:disabled { opacity: 0.5; }
+
+.toolbar { display: flex; gap: 12px; margin-bottom: 16px; }
+.search, .field input, .field textarea {
+  font: inherit;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.search { flex: 1; }
+
+.list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.list li + li { border-top: 1px solid var(--border); }
+.list-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 20px;
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+.list-row:active { background: #eef2f7; }
+.list-title { font-weight: 600; font-size: 1.1rem; }
+.list-sub { grid-column: 1; color: var(--muted); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chevron { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); font-size: 1.6rem; }
+.empty { padding: 32px 0; text-align: center; }
+
+.notes { margin: 0; white-space: pre-wrap; }
+.notice {
+  display: flex; align-items: center; gap: 12px;
+  background: #fff3e0; border: 1px solid #f2c98a; border-radius: 12px;
+  padding: 8px 8px 8px 16px; margin-bottom: 16px;
+}
+.notice span { flex: 1; }
+
+/* ---- Add/edit sheet ---- */
+.overlay {
+  position: fixed; inset: 0; z-index: 10;
+  background: rgba(15, 20, 30, 0.4);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding-top: 8vh;
+}
+.sheet { width: min(560px, 92vw); background: var(--card); border-radius: 20px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.25); }
+.field { display: block; margin-bottom: 16px; }
+.field span { display: block; font-weight: 600; margin-bottom: 6px; }
+.field textarea { resize: vertical; }
+.error { color: #c62828; margin: 0 0 12px; }
+.sheet-actions { display: flex; justify-content: flex-end; gap: 12px; }

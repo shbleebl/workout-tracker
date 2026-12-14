@@ -1,0 +1,83 @@
+# Workout Tracker
+
+## What this is
+
+An iPad web app for a personal trainer to replace paper client folders. Records exercises, sets, reps, weight, time and distance per client session, plus photos for each client.
+
+## Version 1 scope
+
+- **Today (home screen):** a list of the clients being trained that day, each with a session start and finish time. Add, remove and reorder clients. The list belongs to one date: when the day is over it is cleared, and the next day's clients can be added. Past sessions are never deleted by this; only the day's list is cleared.
+- **Client list:** add, edit, archive (archived clients are hidden but kept, and can be restored).
+- **Programs:** several programs per client (for example "Day A", "Day B"). Create, rename and delete as many as needed. Each program has exercises with targets.
+- **Exercise types:** weight × reps (lb), bodyweight × reps, time, and distance.
+- **Session log:** start a session from one of the client's programs, pre-filled from the last session of that program (or the program targets if there is none). Weight –/+ buttons step by 5 lb, and any exact number can be typed (e.g. 142). Add an exercise during a session; it is also added to that program. Session notes.
+- **History:** the last three sessions per exercise, visible while logging.
+- **Client photos:** a photo section per client. Take a photo with the iPad camera or pick one from the photo library. Each photo has a date and an optional note. View in date order; delete individual photos.
+- **Backup:** export all data, including photos, to a file and import it back.
+
+## Build order
+
+0. App shell: installs to the home screen, works offline, shows storage used
+1. Client list
+2. Programs per client
+3. Session log
+4. History
+5. Today home screen
+6. Client photos
+7. Backup (export and import, including photos)
+
+## Out of scope (do not build unless asked)
+
+Logins, syncing between devices, calendars or recurring scheduling (the Today list is the only scheduling feature), billing, charts, video, anything clients see.
+
+## Technical decisions
+
+- Web app that works offline and installs to the iPad home screen.
+- All data stored on the device. Nothing is sent to a server. The app's code is hosted on GitHub Pages; no data goes there.
+- Photos are stored on the device with the rest of the data, never uploaded. Resize and compress each photo on save (longest side about 1600 pixels, JPEG ~80%).
+- Show how much storage the app is using (Settings screen).
+- Backup export must include photos, and import must restore them. Format: one `.zip` with `data.json` plus the photo files.
+- Request persistent storage (`navigator.storage.persist()`) so the browser does not clear data.
+
+### Stack
+
+- React + TypeScript, built with Vite
+- `vite-plugin-pwa` for the service worker (offline) and web app manifest (home screen install)
+- IndexedDB through Dexie for all data, with photos stored as Blobs
+- Vitest for tests, with `fake-indexeddb` so database code runs in tests
+
+### File layout
+
+- `src/main.tsx`: entry point; registers the service worker
+- `src/App.tsx`: top-level screens and navigation
+- `src/screens/`: one file per screen
+- `src/components/`: shared UI pieces
+- `src/db/`: Dexie database, tables and data functions
+- `src/lib/`: helpers with no UI (storage estimate, image resize, backup)
+- `public/`: app icons
+- `.github/workflows/deploy.yml`: builds and publishes to GitHub Pages on push to `main`
+
+## Target device
+
+iPad mini (A17 Pro), iPadOS 26.5, 128 GB, held in landscape (about 1133 × 744 points).
+
+## Design rules
+
+- Built for iPad, used one-handed mid-session: large tap targets (at least 48 pt, ideally bigger).
+- Logging a set should take as few taps as possible.
+- Layout is designed for landscape first.
+
+## How to work with me
+
+- I have a computer science background but have not shipped an app. Explain choices briefly.
+- Build one feature at a time and stop so I can test it.
+- Propose a plan before large changes.
+- Use made-up client data and placeholder images in examples and tests, never real client names or photos.
+
+## Commands
+
+- Install dependencies: `npm install`
+- Run locally: `npm run dev` (open the URL it prints)
+- Run on the iPad from the Mac: `npm run dev -- --host`, then open the printed network URL in Safari. Offline mode and home-screen install only work on the GitHub Pages (HTTPS) version.
+- Run tests: `npm test`
+- Production build: `npm run build`, preview it with `npm run preview`

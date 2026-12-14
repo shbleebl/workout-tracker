@@ -380,3 +380,16 @@ it('shows, edits and deletes client photos', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Delete photo' }));
   expect(await screen.findByRole('heading', { name: 'Photos (1)' })).toBeInTheDocument();
 });
+
+it('chooses dark mode in Settings', async () => {
+  localStorage.clear();
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const group = await screen.findByRole('radiogroup', { name: 'Appearance' });
+  expect(within(group).getByRole('radio', { name: 'Light' })).toBeChecked();
+  fireEvent.click(within(group).getByRole('radio', { name: 'Dark' }));
+  expect(within(group).getByRole('radio', { name: 'Dark' })).toBeChecked();
+  expect(document.documentElement.dataset.theme).toBe('dark');
+  fireEvent.click(within(group).getByRole('radio', { name: 'Light' }));
+  expect(document.documentElement.dataset.theme).toBe('light');
+});

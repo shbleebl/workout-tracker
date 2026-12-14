@@ -1,4 +1,5 @@
 import { StorageMeter } from '../components/StorageMeter';
+import { BackupCard } from '../components/BackupCard';
 import { useTheme, type Theme } from '../lib/theme';
 
 const themes: { value: Theme; label: string }[] = [
@@ -38,10 +39,7 @@ export function SettingsScreen() {
         <h2>Storage on this iPad</h2>
         <StorageMeter />
       </div>
-      <div className="card">
-        <h2>Backup</h2>
-        <p className="muted">Export and import come in the last build step.</p>
-      </div>
+      <BackupCard />
     </section>
   );
 }

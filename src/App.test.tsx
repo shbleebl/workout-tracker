@@ -393,3 +393,32 @@ it('chooses dark mode in Settings', async () => {
   fireEvent.click(within(group).getByRole('radio', { name: 'Light' }));
   expect(document.documentElement.dataset.theme).toBe('light');
 });
+
+it('backup import asks before replacing, and reports bad files', async () => {
+  const { strToU8, zipSync } = await import('fflate');
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(await screen.findByText('No backup made on this iPad yet.')).toBeInTheDocument();
+  const input = screen.getByLabelText('Backup file');
+
+  // Not a backup
+  fireEvent.change(input, { target: { files: [new File([new Uint8Array([1, 2])], 'x.zip')] } });
+  expect(await screen.findByRole('alert')).toHaveTextContent(/isn’t a backup/);
+
+  // A real (made-up) backup: one client
+  const data = {
+    format: 'workout-tracker-backup',
+    version: 1,
+    dbVersion: 1,
+    exportedAt: new Date(2026, 11, 1, 9, 0).getTime(),
+    tables: { clients: [{ id: 'c1', name: 'Quinn Sample', notes: '', archived: 0, createdAt: 1, updatedAt: 1 }], photos: [] },
+  };
+  const zipped = zipSync({ 'data.json': strToU8(JSON.stringify(data)) });
+  fireEvent.change(input, { target: { files: [new File([zipped], 'backup.zip')] } });
+  const confirm = await screen.findByRole('dialog', { name: 'Replace everything with this backup?' });
+  expect(confirm).toHaveTextContent('1 client, 0 sessions, 0 photos');
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Replace with backup' }));
+  expect(await screen.findByRole('status')).toHaveTextContent(/Restored the backup/);
+  fireEvent.click(screen.getByRole('button', { name: 'Clients' }));
+  expect(await screen.findByText('Quinn Sample')).toBeInTheDocument();
+});

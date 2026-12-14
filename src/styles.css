@@ -439,3 +439,7 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .sheet { max-width: 100%; overflow-x: hidden; }
 
 .segmented button { color: var(--text); }
+
+/* ---- Backup ---- */
+.backup-last { font-weight: 600; margin: 0 0 12px; }
+.backup-ok { color: var(--success-text); font-weight: 600; margin: 12px 0 0; }

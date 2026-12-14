@@ -18,7 +18,7 @@ interface Props {
    * or NEW_SUPERSET to make one. The hint says which, e.g. "Joins the superset above".
    */
   supersetTarget: { id: string; hint: string };
-  /** Hide the Regular / Superset switch (used by "Add to superset"). */
+  /** Hide the Regular / Superset switch (when adding: the button used decides). */
   lockSuperset?: boolean;
 }
 

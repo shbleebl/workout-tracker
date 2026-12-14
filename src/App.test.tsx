@@ -147,6 +147,8 @@ it('builds a superset and sets a default rest', async () => {
   fireEvent.focus(rest);
   fireEvent.change(rest, { target: { value: '1:30' } });
   fireEvent.blur(rest);
+  // "+ Add exercise" only adds regular exercises: no Superset switch
+  expect(within(dialog).queryByRole('radio', { name: 'Superset' })).toBeNull();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText(/rest 1:30/)).toBeInTheDocument();
 

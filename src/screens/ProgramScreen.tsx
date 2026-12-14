@@ -94,18 +94,16 @@ export function ProgramScreen({ clientId, programId }: { clientId: string; progr
   const newSupersetHint = 'Makes a new superset (3 rounds, 1:00 rest) with this exercise in it.';
 
   /**
-   * Where "Superset" puts an exercise. Already in one: stays there. A regular
-   * exercise joins the nearest superset above it (or else below it). A new
-   * exercise joins the last superset. With no supersets, a new one is made.
+   * Where "Superset" puts an existing exercise when editing it. Already in
+   * one: stays there. A regular exercise joins the nearest superset above it
+   * (or else below it). With no supersets, a new one is made in its place.
+   * (Adding never shows the switch: "+ Add exercise" adds a regular exercise,
+   * "+ Add to superset" adds to that superset.)
    */
-  function supersetTargetFor(exercise: ProgramExercise | null) {
-    if (exercise?.groupId) return { id: exercise.groupId, hint: '' };
+  function supersetTargetFor(exercise: ProgramExercise) {
+    if (exercise.groupId) return { id: exercise.groupId, hint: '' };
     const supersets = items!.map((it, i) => ({ it, i })).filter(({ it }) => it.kind === 'superset');
     if (supersets.length === 0) return { id: NEW_SUPERSET, hint: newSupersetHint };
-    if (!exercise) {
-      const last = supersets[supersets.length - 1];
-      return { id: last.it.id, hint: `Joins the last superset (${last.i + 1}).` };
-    }
     const at = items!.findIndex((it) => it.id === exercise.id);
     const above = supersets.filter(({ i }) => i < at).pop();
     const target = above ?? supersets.find(({ i }) => i > at)!;
@@ -113,7 +111,7 @@ export function ProgramScreen({ clientId, programId }: { clientId: string; progr
   }
 
   /** Makes the new superset first if "Superset" was picked with none to join. */
-  async function resolveGroup(input: ExerciseInput, atItemId?: string): Promise<ExerciseInput> {
+  async function resolveGroup(input: ExerciseInput, atItemId: string): Promise<ExerciseInput> {
     if (input.groupId !== NEW_SUPERSET) return input;
     const s = await addSuperset(programId, undefined, atItemId);
     return { ...input, groupId: s.id };
@@ -248,11 +246,11 @@ export function ProgramScreen({ clientId, programId }: { clientId: string; progr
           initial={{ ...defaultExercise, groupId: dialog.groupId }}
           nameSuggestions={suggestions}
           weightLabelSuggestions={labelSuggestions}
-          supersetTarget={dialog.groupId ? { id: dialog.groupId, hint: '' } : supersetTargetFor(null)}
-          lockSuperset={dialog.groupId !== null}
+          supersetTarget={{ id: dialog.groupId ?? NEW_SUPERSET, hint: '' }}
+          lockSuperset
           onCancel={close}
           onSave={async (input) => {
-            await addExercise(program.id, await resolveGroup(input));
+            await addExercise(program.id, input);
             close();
           }}
         />

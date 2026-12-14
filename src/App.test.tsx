@@ -372,7 +372,8 @@ it('shows, edits and deletes client photos', async () => {
   const edit = screen.getByRole('dialog', { name: 'Edit photo' });
   fireEvent.change(within(edit).getByLabelText('Note (optional)'), { target: { value: 'Front, relaxed' } });
   fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
-  expect(await within(viewer).findByText('Front, relaxed')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit photo' })).toBeNull());
+  await waitFor(() => expect(viewer.querySelector('.viewer-note')).toHaveTextContent('Front, relaxed'));
 
   // Delete it (after confirming)
   fireEvent.click(within(viewer).getByRole('button', { name: 'Delete' }));

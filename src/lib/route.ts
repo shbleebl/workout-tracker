@@ -9,10 +9,13 @@ export type Route =
   | { name: 'today' }
   | { name: 'clients' }
   | { name: 'client'; id: string }
+  | { name: 'program'; clientId: string; programId: string }
   | { name: 'settings' };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] === 'clients' && parts[1] && parts[2] === 'programs' && parts[3])
+    return { name: 'program', clientId: decodeURIComponent(parts[1]), programId: decodeURIComponent(parts[3]) };
   if (parts[0] === 'clients' && parts[1]) return { name: 'client', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'clients') return { name: 'clients' };
   if (parts[0] === 'settings') return { name: 'settings' };
@@ -23,6 +26,8 @@ export function routeToHash(route: Route): string {
   switch (route.name) {
     case 'client':
       return `#/clients/${encodeURIComponent(route.id)}`;
+    case 'program':
+      return `#/clients/${encodeURIComponent(route.clientId)}/programs/${encodeURIComponent(route.programId)}`;
     case 'clients':
       return '#/clients';
     case 'settings':

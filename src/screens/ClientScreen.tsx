@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getClient, setArchived, updateClient } from '../db/clients';
+import { createProgram, listPrograms } from '../db/programs';
 import { ClientForm } from '../components/ClientForm';
+import { NameSheet } from '../components/Sheet';
 import { navigate } from '../lib/route';
 
 export function ClientScreen({ id }: { id: string }) {
   // null = looked it up and it doesn't exist; undefined = still loading
   const client = useLiveQuery(async () => (await getClient(id)) ?? null, [id]);
+  const programs = useLiveQuery(() => listPrograms(id), [id]);
   const [editing, setEditing] = useState(false);
+  const [creatingProgram, setCreatingProgram] = useState(false);
 
   if (client === undefined) return null;
 
@@ -61,9 +65,48 @@ export function ClientScreen({ id }: { id: string }) {
       )}
 
       <div className="card">
-        <h2>Programs</h2>
-        <p className="muted">Programs come in the next build step.</p>
+        <div className="card-header">
+          <h2>Programs</h2>
+          <button className="btn btn-primary" onClick={() => setCreatingProgram(true)}>
+            + New program
+          </button>
+        </div>
+        {programs && programs.length === 0 && <p className="muted">No programs yet.</p>}
+        {programs && programs.length > 0 && (
+          <ul className="list">
+            {programs.map((p) => (
+              <li key={p.id}>
+                <button
+                  className="list-row"
+                  onClick={() => navigate({ name: 'program', clientId: client.id, programId: p.id })}
+                >
+                  <span className="list-title">{p.name}</span>
+                  <span className="list-sub">
+                    {p.exerciseCount} exercise{p.exerciseCount === 1 ? '' : 's'}
+                  </span>
+                  <span className="chevron" aria-hidden>
+                    ›
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+
+      {creatingProgram && (
+        <NameSheet
+          title="New program"
+          label="Program name"
+          placeholder="e.g. Day A, Upper body"
+          onCancel={() => setCreatingProgram(false)}
+          onSave={async (name) => {
+            const p = await createProgram(client.id, name);
+            setCreatingProgram(false);
+            navigate({ name: 'program', clientId: client.id, programId: p.id });
+          }}
+        />
+      )}
 
       {editing && (
         <ClientForm

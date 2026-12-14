@@ -1,0 +1,18 @@
+import Dexie from 'dexie';
+import { WorkoutDB } from './db';
+
+it('upgrades exercises saved before typed weights and notes existed', async () => {
+  const name = 'upgrade-test';
+  // Recreate the database exactly as version 2 left it on the iPad.
+  const old = new Dexie(name);
+  old.version(1).stores({ clients: 'id, name, archived' });
+  old.version(2).stores({ programs: 'id, clientId', exercises: 'id, programId' });
+  await old.table('exercises').add({ id: 'e1', programId: 'p1', name: 'Squat', type: 'weight', weightLb: 135 });
+  old.close();
+
+  const db = new WorkoutDB(name);
+  const ex = await db.exercises.get('e1');
+  expect(ex).toMatchObject({ name: 'Squat', weightLb: 135, weightMode: 'lb', weightLabel: '', notes: '' });
+  db.close();
+  await Dexie.delete(name);
+});

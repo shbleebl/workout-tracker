@@ -1,13 +1,14 @@
 import { TodayScreen } from './screens/TodayScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
 import { ClientScreen } from './screens/ClientScreen';
+import { ProgramScreen } from './screens/ProgramScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { UpdateBanner } from './components/UpdateBanner';
 import { navigate, useRoute, type Route } from './lib/route';
 
 const tabs: { label: string; route: Route; matches: Route['name'][] }[] = [
   { label: 'Today', route: { name: 'today' }, matches: ['today'] },
-  { label: 'Clients', route: { name: 'clients' }, matches: ['clients', 'client'] },
+  { label: 'Clients', route: { name: 'clients' }, matches: ['clients', 'client', 'program'] },
   { label: 'Settings', route: { name: 'settings' }, matches: ['settings'] },
 ];
 
@@ -17,6 +18,8 @@ function CurrentScreen({ route }: { route: Route }) {
       return <ClientsScreen />;
     case 'client':
       return <ClientScreen key={route.id} id={route.id} />;
+    case 'program':
+      return <ProgramScreen key={route.programId} clientId={route.clientId} programId={route.programId} />;
     case 'settings':
       return <SettingsScreen />;
     default:

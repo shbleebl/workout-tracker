@@ -6,10 +6,10 @@ An iPad web app for a personal trainer to replace paper client folders. Records 
 
 ## Version 1 scope
 
-- **Today (home screen):** a list of the clients being trained that day, each with a session start and finish time. Add, remove and reorder clients. The list belongs to one date: when the day is over it is cleared, and the next day's clients can be added. Past sessions are never deleted by this; only the day's list is cleared.
+- **Today (home screen):** a list of the clients being trained that day, each with a planned start and finish time typed in by the trainer. Add, remove and reorder clients. Each list belongs to one date, and the list clears automatically after midnight. A Today / Tomorrow switch lets the trainer plan tomorrow's list the night before or fill in today's list on the day. Past sessions are never deleted by this; only the day's list is cleared.
 - **Client list:** add, edit, archive (archived clients are hidden but kept, and can be restored).
 - **Programs:** several programs per client (for example "Day A", "Day B"). Create, rename and delete as many as needed. Each program has exercises with targets.
-- **Exercise types:** weight × reps (lb), bodyweight × reps, time, and distance.
+- **Exercise types:** weight × reps, bodyweight × reps, time, and distance. Weight is either pounds or "Other": typed text such as "Red band" for resistance bands. Each exercise has optional notes (e.g. machine seat and arm settings). Distance unit is chosen per exercise (miles or meters).
 - **Session log:** start a session from one of the client's programs, pre-filled from the last session of that program (or the program targets if there is none). Weight –/+ buttons step by 5 lb, and any exact number can be typed (e.g. 142). Add an exercise during a session; it is also added to that program. Session notes.
 - **History:** the last three sessions per exercise, visible while logging.
 - **Client photos:** a photo section per client. Take a photo with the iPad camera or pick one from the photo library. Each photo has a date and an optional note. View in date order; delete individual photos.

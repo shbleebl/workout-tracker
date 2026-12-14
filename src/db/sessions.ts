@@ -193,13 +193,14 @@ export async function finishSession(sessionId: string): Promise<void> {
     const now = Date.now();
     const alreadyAdded = (await db.todos.where('createdAt').aboveOrEqual(0).toArray()).some((t) => t.sessionId === s.id);
     if (!alreadyAdded) {
-      const todos: Todo[] = todoLines(s.todoText ?? '').map((text) => ({
+      // Each line gets its own millisecond so the To Do list keeps the typed order.
+      const todos: Todo[] = todoLines(s.todoText ?? '').map((text, i) => ({
         id: crypto.randomUUID(),
         text,
         clientId: s.clientId,
         sessionId: s.id,
         done: 0,
-        createdAt: now,
+        createdAt: now + i,
         doneAt: null,
       }));
       await db.todos.bulkAdd(todos);

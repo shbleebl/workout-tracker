@@ -125,6 +125,19 @@ export interface Todo {
   doneAt: number | null;
 }
 
+/** One client on the Today (or Tomorrow) list. */
+export interface DayClient {
+  id: string;
+  /** Local date, "YYYY-MM-DD". */
+  date: string;
+  clientId: string;
+  position: number;
+  /** Planned times, "HH:MM" (24-hour), or '' if not set. */
+  start: string;
+  end: string;
+  createdAt: number;
+}
+
 export class WorkoutDB extends Dexie {
   clients!: EntityTable<Client, 'id'>;
   programs!: EntityTable<Program, 'id'>;
@@ -132,6 +145,7 @@ export class WorkoutDB extends Dexie {
   supersets!: EntityTable<Superset, 'id'>;
   sessions!: EntityTable<Session, 'id'>;
   todos!: EntityTable<Todo, 'id'>;
+  dayClients!: EntityTable<DayClient, 'id'>;
 
   constructor(name = 'workout-tracker') {
     super(name);
@@ -190,6 +204,7 @@ export class WorkoutDB extends Dexie {
             s.todoText ??= '';
           }),
       );
+    this.version(8).stores({ dayClients: 'id, date, clientId' });
   }
 }
 

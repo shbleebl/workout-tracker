@@ -8,12 +8,12 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 beforeEach(async () => {
   window.location.hash = '';
-  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear()]);
+  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear(), db.dayClients.clear()]);
 });
 
 it('switches between the main screens', async () => {
   render(<App />);
-  expect(screen.getByText(/Today's clients/)).toBeInTheDocument();
+  expect(await screen.findByText(/No clients on today’s list yet/)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Clients' }));
   expect(await screen.findByRole('heading', { name: 'Clients' })).toBeInTheDocument();
@@ -303,4 +303,43 @@ it('adds a superset during a session', async () => {
   expect(screen.queryByText('Round 3')).toBeNull();
   expect(screen.getByRole('button', { name: 'Push-up round 2 done' })).toBeInTheDocument();
   expect(screen.getByText(/0 of 5 sets done/)).toBeInTheDocument(); // 3 deadlift + 2 rounds
+});
+
+it('plans today and tomorrow, and starts a session from the Today list', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, defaultExercise } = await import('./db/programs');
+  const a = await addClient({ name: 'Riley Placeholder' });
+  await addClient({ name: 'Casey Testperson' });
+  const p = await createProgram(a.id, 'Day A');
+  await addExercise(p.id, { ...defaultExercise, name: 'Plank', type: 'time' });
+
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add client' }));
+  const d = await screen.findByRole('dialog', { name: 'Add client' });
+  fireEvent.click(await within(d).findByRole('button', { name: /Riley Placeholder/ }));
+  fireEvent.click(await within(d).findByRole('button', { name: /Casey Testperson/ }));
+  await waitFor(() => expect(within(d).getAllByText('✓ On the list')).toHaveLength(2));
+  fireEvent.click(within(d).getByRole('button', { name: 'Done' }));
+
+  // Type times; the next client's start defaults to the previous finish
+  fireEvent.change(await screen.findByLabelText('Riley Placeholder start time'), { target: { value: '09:00' } });
+  fireEvent.change(screen.getByLabelText('Riley Placeholder finish time'), { target: { value: '10:00' } });
+  await waitFor(() => expect(screen.getByLabelText('Riley Placeholder finish time')).toHaveValue('10:00'));
+
+  // Reorder
+  fireEvent.click(screen.getByRole('button', { name: 'Move Casey Testperson up' }));
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: /Move .* down/ })[0]).toHaveAccessibleName('Move Casey Testperson down'),
+  );
+
+  // Tomorrow has its own list
+  fireEvent.click(screen.getByRole('radio', { name: 'Tomorrow' }));
+  expect(await screen.findByText(/Nothing planned for tomorrow yet/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: 'Today' }));
+
+  // Remove one, then start a session for the other (one program, so it starts straight away)
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove Casey Testperson from the list' }));
+  await waitFor(() => expect(screen.queryByText('Casey Testperson')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  expect(await screen.findByRole('heading', { name: 'Day A' })).toBeInTheDocument();
 });

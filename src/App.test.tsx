@@ -241,9 +241,10 @@ it('logs a session: start, adjust, tick, rest, finish', async () => {
   fireEvent.click(screen.getAllByRole('button', { name: 'Finish session' })[0]);
   expect(await screen.findByText(/Day A · 1 of 2 sets/)).toBeInTheDocument();
 
-  // Next time it starts from 140
+  // Next time it starts from 140, and last time's ticked set shows as history
   fireEvent.click(screen.getByRole('button', { name: 'Start session' }));
   await waitFor(() => expect(screen.getByLabelText('Bench press set 1 weight')).toHaveValue('140'));
+  await waitFor(() => expect(screen.getByLabelText('Bench press history')).toHaveTextContent('140×8'));
 });
 
 it('to-dos from a finished session show on the To Do tab with a count badge', async () => {
@@ -298,6 +299,7 @@ it('adds a superset during a session', async () => {
   fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
 
   expect(await screen.findByText('Round 2')).toBeInTheDocument();
+  expect(screen.getByLabelText('Push-up history')).toHaveTextContent('No history yet');
   expect(screen.queryByText('Round 3')).toBeNull();
   expect(screen.getByRole('button', { name: 'Push-up round 2 done' })).toBeInTheDocument();
   expect(screen.getByText(/0 of 5 sets done/)).toBeInTheDocument(); // 3 deadlift + 2 rounds

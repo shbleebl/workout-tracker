@@ -292,3 +292,19 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 @media (orientation: portrait) { .nav-btn { justify-content: center; } }
 .btn-add-inside-session { border-style: dashed; color: var(--primary); }
 .session .add-row { margin: 0 0 16px; }
+
+/* ---- History while logging ---- */
+.session-card-top { display: flex; gap: 16px; align-items: flex-start; }
+.session-card-top .session-ex-header { flex: 1; min-width: 0; }
+.history { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; justify-content: flex-end; }
+.session-card-top .history { flex: 0 1 60%; }
+.history-item {
+  display: flex; flex-direction: column; min-width: 110px; max-width: 200px;
+  padding: 6px 10px; border-radius: 10px; background: #f2f4f7; border: 1px solid var(--border);
+}
+.history-date { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+.history-sets { font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.history-empty { font-size: 0.85rem; align-self: center; }
+.history-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.history-group .history { justify-content: flex-start; align-items: center; }
+.history-name { width: 160px; font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

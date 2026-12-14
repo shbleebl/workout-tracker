@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { SessionEntry, SetLog } from '../db/db';
+import type { Session, SessionEntry, SetLog } from '../db/db';
+import { exerciseHistory, formatHistoryDate } from '../lib/history';
 import { getClient } from '../db/clients';
 import {
   addExerciseToSession,
@@ -14,6 +15,7 @@ import {
   deleteSession,
   finishSession,
   getSession,
+  listSessions,
   progress,
   removeRound,
   removeSet,
@@ -129,6 +131,26 @@ function SetRow({
   );
 }
 
+/** The last three sessions of an exercise, shown beside it while logging. */
+function History({ entry, sessions, before, label }: { entry: SessionEntry; sessions: Session[]; before: number; label?: string }) {
+  const items = exerciseHistory(entry, sessions, before);
+  return (
+    <div className="history" aria-label={`${entry.name} history`}>
+      {label && <span className="history-name">{label}</span>}
+      {items.length === 0 ? (
+        <span className="muted history-empty">No history yet</span>
+      ) : (
+        items.map((h) => (
+          <span key={h.sessionId} className="history-item">
+            <span className="history-date">{formatHistoryDate(h.date)}</span>
+            <span className="history-sets">{h.summary}</span>
+          </span>
+        ))
+      )}
+    </div>
+  );
+}
+
 function ExerciseHeader({ entry, num }: { entry: SessionEntry; num: number }) {
   return (
     <div className="session-ex-header">
@@ -147,6 +169,7 @@ function ExerciseHeader({ entry, num }: { entry: SessionEntry; num: number }) {
 export function SessionScreen({ clientId, sessionId }: { clientId: string; sessionId: string }) {
   const session = useLiveQuery(async () => (await getSession(sessionId)) ?? null, [sessionId]);
   const client = useLiveQuery(() => getClient(clientId), [clientId]);
+  const allSessions = useLiveQuery(() => listSessions(clientId), [clientId]) ?? [];
   const suggestions = useLiveQuery(() => exerciseNamesForClient(clientId), [clientId]) ?? [];
   const labelSuggestions = useLiveQuery(() => weightLabelsForClient(clientId), [clientId]) ?? [];
   const [restSuggestion, setRestSuggestion] = useState({ seconds: 0, key: 0 });
@@ -268,7 +291,10 @@ export function SessionScreen({ clientId, sessionId }: { clientId: string; sessi
           const entry = session.entries[i];
           return (
             <div key={`e${i}`} className="card session-card">
-              <ExerciseHeader entry={entry} num={num} />
+              <div className="session-card-top">
+                <ExerciseHeader entry={entry} num={num} />
+                <History entry={entry} sessions={allSessions} before={session.startedAt} />
+              </div>
               {entry.sets.map((set, si) => (
                 <SetRow
                   key={si}
@@ -315,6 +341,19 @@ export function SessionScreen({ clientId, sessionId }: { clientId: string; sessi
                   </span>
                 ))}
             </div>
+            {members.length > 0 && (
+              <div className="history-group">
+                {members.map(({ i, entry }, j) => (
+                  <History
+                    key={i}
+                    entry={entry}
+                    sessions={allSessions}
+                    before={session.startedAt}
+                    label={`${num}${letters[j] ?? ''} ${entry.name}`}
+                  />
+                ))}
+              </div>
+            )}
             {members.length === 0 && <p className="muted">No exercises yet. Tap “Add to superset”.</p>}
             {members.length > 0 && Array.from({ length: rounds }, (_, r) => (
               <div key={r} className="round">

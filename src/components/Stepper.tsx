@@ -11,6 +11,10 @@ interface Props {
   format?: (n: number) => string;
   parse?: (text: string) => number | null;
   inputMode?: 'decimal' | 'numeric' | 'text';
+  /** Keep the label for screen readers but don't show it (compact rows). */
+  hideLabel?: boolean;
+  /** Small unit shown after the number, e.g. "lb" (compact rows). */
+  unit?: string;
 }
 
 /**
@@ -27,6 +31,8 @@ export function Stepper({
   format = formatNumber,
   parse = parseNumber,
   inputMode = 'decimal',
+  hideLabel = false,
+  unit,
 }: Props) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null); // text while typing
@@ -44,8 +50,8 @@ export function Stepper({
   const round = (n: number) => Math.round(n * 100) / 100;
 
   return (
-    <div className="stepper">
-      <label htmlFor={id} className="stepper-label">
+    <div className={`stepper ${hideLabel ? 'stepper-compact' : ''}`}>
+      <label htmlFor={id} className={hideLabel ? 'visually-hidden' : 'stepper-label'}>
         {label}
         {suffix && <span className="stepper-suffix"> ({suffix})</span>}
       </label>
@@ -77,6 +83,7 @@ export function Stepper({
               }
             }}
           />
+          {unit && <span className="stepper-unit">{unit}</span>}
         </div>
         <button
           type="button"

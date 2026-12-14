@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { getClient, setArchived, updateClient } from '../db/clients';
 import { createProgram, listPrograms } from '../db/programs';
 import { ClientForm } from '../components/ClientForm';
-import { NameSheet } from '../components/Sheet';
+import { NameSheet, Sheet } from '../components/Sheet';
+import { listSessions, progress, startSession } from '../db/sessions';
 import { navigate } from '../lib/route';
 
 export function ClientScreen({ id }: { id: string }) {
@@ -12,6 +13,9 @@ export function ClientScreen({ id }: { id: string }) {
   const programs = useLiveQuery(() => listPrograms(id), [id]);
   const [editing, setEditing] = useState(false);
   const [creatingProgram, setCreatingProgram] = useState(false);
+  const [choosingProgram, setChoosingProgram] = useState(false);
+  const [showAllSessions, setShowAllSessions] = useState(false);
+  const sessions = useLiveQuery(() => listSessions(id), [id]);
 
   if (client === undefined) return null;
 
@@ -31,6 +35,18 @@ export function ClientScreen({ id }: { id: string }) {
   }
 
   const archived = client.archived === 1;
+  const active = sessions?.find((s) => s.finishedAt === null);
+  const past = (sessions ?? []).filter((s) => s.finishedAt !== null);
+  const shownPast = showAllSessions ? past : past.slice(0, 5);
+
+  async function start(programId: string) {
+    const s = await startSession(client!.id, programId);
+    setChoosingProgram(false);
+    navigate({ name: 'session', clientId: client!.id, sessionId: s.id });
+  }
+  const openSession = (sessionId: string) => navigate({ name: 'session', clientId: client.id, sessionId });
+  const shortDate = (t: number) =>
+    new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
   return (
     <section>
@@ -56,6 +72,28 @@ export function ClientScreen({ id }: { id: string }) {
           )}
         </div>
       </div>
+
+      {active ? (
+        <div className="notice notice-session">
+          <span>
+            <strong>Session in progress:</strong> {active.programName}, started{' '}
+            {new Date(active.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+          </span>
+          <button className="btn btn-primary" onClick={() => openSession(active.id)}>
+            Resume
+          </button>
+        </div>
+      ) : (
+        programs && (
+          <button
+            className="btn btn-primary btn-block btn-start"
+            disabled={programs.length === 0}
+            onClick={() => (programs.length === 1 ? start(programs[0].id) : setChoosingProgram(true))}
+          >
+            {programs.length === 0 ? 'Add a program to start a session' : 'Start session'}
+          </button>
+        )
+      )}
 
       {client.notes && (
         <div className="card">
@@ -93,6 +131,59 @@ export function ClientScreen({ id }: { id: string }) {
           </ul>
         )}
       </div>
+
+      <div className="card">
+        <h2>Past sessions</h2>
+        {past.length === 0 ? (
+          <p className="muted">No sessions yet.</p>
+        ) : (
+          <ul className="list">
+            {shownPast.map((s) => {
+              const p = progress(s);
+              return (
+                <li key={s.id}>
+                  <button className="list-row" onClick={() => openSession(s.id)}>
+                    <span className="list-title">{shortDate(s.startedAt)}</span>
+                    <span className="list-sub">
+                      {s.programName} · {p.done} of {p.total} sets
+                      {s.notes ? ` · ${s.notes}` : ''}
+                    </span>
+                    <span className="chevron" aria-hidden>
+                      ›
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {past.length > 5 && (
+          <button className="btn btn-block" onClick={() => setShowAllSessions(!showAllSessions)}>
+            {showAllSessions ? 'Show fewer' : `Show all ${past.length} sessions`}
+          </button>
+        )}
+      </div>
+
+      {choosingProgram && programs && (
+        <Sheet title="Start session" onCancel={() => setChoosingProgram(false)}>
+          <p className="muted hint">Which program?</p>
+          <div className="choice-list">
+            {programs.map((p) => (
+              <button key={p.id} type="button" className="btn choice-btn" onClick={() => start(p.id)}>
+                <span className="list-title">{p.name}</span>
+                <span className="list-sub">
+                  {p.exerciseCount} exercise{p.exerciseCount === 1 ? '' : 's'}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="sheet-actions">
+            <button type="button" className="btn" onClick={() => setChoosingProgram(false)}>
+              Cancel
+            </button>
+          </div>
+        </Sheet>
+      )}
 
       {creatingProgram && (
         <NameSheet

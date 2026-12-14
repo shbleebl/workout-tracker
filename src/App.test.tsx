@@ -8,7 +8,7 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 beforeEach(async () => {
   window.location.hash = '';
-  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear()]);
+  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear()]);
 });
 
 it('switches between the main screens', async () => {
@@ -212,4 +212,93 @@ it('has one Superset choice that joins the nearest superset or makes one', async
   fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('1B')).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /^Edit superset/ })).toHaveLength(1);
+});
+
+it('logs a session: start, adjust, tick, rest, finish', async () => {
+  // Made-up client with one program, set up directly in the database
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, defaultExercise } = await import('./db/programs');
+  const c = await addClient({ name: 'Jamie Placeholder' });
+  const p = await createProgram(c.id, 'Day A');
+  await addExercise(p.id, { ...defaultExercise, name: 'Bench press', sets: 2, reps: 8, weightLb: 135, restSeconds: 120 });
+
+  window.location.hash = `#/clients/${c.id}`;
+  render(<App />);
+  // One program: Start goes straight into the session
+  fireEvent.click(await screen.findByRole('button', { name: 'Start session' }));
+  expect(await screen.findByRole('heading', { name: 'Day A' })).toBeInTheDocument();
+  expect(screen.getByText(/0 of 2 sets done/)).toBeInTheDocument();
+
+  // +5 lb on set 1, then tick it
+  fireEvent.click(screen.getByRole('button', { name: 'Increase Bench press set 1 weight' }));
+  await waitFor(() => expect(screen.getByLabelText('Bench press set 1 weight')).toHaveValue('140'));
+  fireEvent.click(screen.getByRole('button', { name: 'Bench press set 1 done' }));
+  expect(await screen.findByText(/1 of 2 sets done/)).toBeInTheDocument();
+  // The rest timer offers the exercise's 2:00 default, without starting
+  expect(screen.getByRole('button', { name: 'Rest 2:00' })).toBeInTheDocument();
+  expect(screen.queryByRole('timer')).toBeNull();
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Finish session' })[0]);
+  expect(await screen.findByText(/Day A · 1 of 2 sets/)).toBeInTheDocument();
+
+  // Next time it starts from 140
+  fireEvent.click(screen.getByRole('button', { name: 'Start session' }));
+  await waitFor(() => expect(screen.getByLabelText('Bench press set 1 weight')).toHaveValue('140'));
+});
+
+it('to-dos from a finished session show on the To Do tab with a count badge', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, defaultExercise } = await import('./db/programs');
+  const c = await addClient({ name: 'Morgan Example' });
+  const p = await createProgram(c.id, 'Day A');
+  await addExercise(p.id, { ...defaultExercise, name: 'Row' });
+
+  window.location.hash = `#/clients/${c.id}`;
+  render(<App />);
+  expect(screen.queryByLabelText(/to do$/)).toBeNull(); // no badge at 0
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Start session' }));
+  fireEvent.change(await screen.findByLabelText('To do'), { target: { value: 'Order heavier band\nCheck knee next week' } });
+  // The bottom Finish button works too (there is one at the top and one at the bottom)
+  const finishButtons = screen.getAllByRole('button', { name: 'Finish session' });
+  expect(finishButtons).toHaveLength(2);
+  fireEvent.click(finishButtons[1]);
+
+  expect(await screen.findByLabelText('2 to do')).toHaveTextContent('2');
+  fireEvent.click(screen.getByRole('button', { name: /^To Do/ }));
+  expect(await screen.findByText('Order heavier band')).toBeInTheDocument();
+  expect(screen.getAllByText(/Morgan Example · Created /)).toHaveLength(2);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Mark “Order heavier band” done' }));
+  expect(await screen.findByLabelText('1 to do')).toHaveTextContent('1');
+  fireEvent.click(screen.getByRole('button', { name: 'Mark “Check knee next week” done' }));
+  await waitFor(() => expect(screen.queryByLabelText(/to do$/)).toBeNull());
+  expect(screen.getByText(/Nothing to do/)).toBeInTheDocument();
+});
+
+it('adds a superset during a session', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, defaultExercise } = await import('./db/programs');
+  const c = await addClient({ name: 'Avery Sample' });
+  const p = await createProgram(c.id, 'Day A');
+  await addExercise(p.id, { ...defaultExercise, name: 'Deadlift' });
+
+  window.location.hash = `#/clients/${c.id}`;
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Start session' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add superset' }));
+  let d = screen.getByRole('dialog', { name: 'Add superset' });
+  fireEvent.click(within(d).getByRole('button', { name: 'Decrease Rounds' })); // 3 -> 2
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+
+  // Goes straight to adding its first exercise
+  d = await screen.findByRole('dialog', { name: 'Add to superset' });
+  fireEvent.change(within(d).getByLabelText('Exercise'), { target: { value: 'Push-up' } });
+  fireEvent.click(within(d).getByRole('radio', { name: 'Bodyweight' }));
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Round 2')).toBeInTheDocument();
+  expect(screen.queryByText('Round 3')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Push-up round 2 done' })).toBeInTheDocument();
+  expect(screen.getByText(/0 of 5 sets done/)).toBeInTheDocument(); // 3 deadlift + 2 rounds
 });

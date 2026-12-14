@@ -64,11 +64,74 @@ export interface Superset {
   updatedAt: number;
 }
 
+// ---- Sessions ----
+// A session copies what it needs from the program when it starts, so editing
+// or deleting the program later never changes a logged session.
+
+/** One set as logged. Which fields matter depends on the exercise type. */
+export interface SetLog {
+  reps: number;
+  weightLb: number;
+  weightLabel: string;
+  seconds: number;
+  distance: number;
+  done: boolean;
+}
+
+/** One exercise in a session, with its sets (or rounds, in a superset). */
+export interface SessionEntry {
+  exerciseId: string; // the program exercise it came from (used for pre-fill and history)
+  name: string;
+  type: ExerciseType;
+  weightMode: WeightMode;
+  distanceUnit: DistanceUnit;
+  notes: string;
+  restSeconds: number;
+  groupId: string | null; // superset id; entries of one superset are next to each other
+  sets: SetLog[];
+}
+
+export interface SessionSuperset {
+  id: string;
+  restSeconds: number;
+  /** Rounds to use while it has no exercises yet (otherwise its exercises' set count). */
+  rounds?: number;
+}
+
+export interface Session {
+  id: string;
+  clientId: string;
+  programId: string;
+  programName: string;
+  startedAt: number;
+  finishedAt: number | null; // null while in progress
+  notes: string;
+  /** To-do items typed during the session, one per line. Added to the To Do list on finish. */
+  todoText: string;
+  entries: SessionEntry[];
+  supersets: SessionSuperset[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** An item on the To Do tab, created from a session's to-do box when it finishes. */
+export interface Todo {
+  id: string;
+  text: string;
+  clientId: string | null;
+  sessionId: string | null;
+  done: 0 | 1; // 0/1 so it can be indexed
+  createdAt: number;
+  doneAt: number | null;
+}
+
 export class WorkoutDB extends Dexie {
   clients!: EntityTable<Client, 'id'>;
   programs!: EntityTable<Program, 'id'>;
   exercises!: EntityTable<ProgramExercise, 'id'>;
   supersets!: EntityTable<Superset, 'id'>;
+  sessions!: EntityTable<Session, 'id'>;
+  todos!: EntityTable<Todo, 'id'>;
 
   constructor(name = 'workout-tracker') {
     super(name);
@@ -112,6 +175,19 @@ export class WorkoutDB extends Dexie {
           .modify((ex) => {
             ex.groupId ??= null;
             ex.restSeconds ??= 0;
+          }),
+      );
+    // Version 6: logged sessions.
+    this.version(6).stores({ sessions: 'id, clientId, programId, startedAt' });
+    // Version 7: to-do list, and a to-do box on each session.
+    this.version(7)
+      .stores({ todos: 'id, done, createdAt' })
+      .upgrade((tx) =>
+        tx
+          .table('sessions')
+          .toCollection()
+          .modify((s) => {
+            s.todoText ??= '';
           }),
       );
   }

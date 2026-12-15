@@ -451,3 +451,6 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
   border: 1px solid var(--border); background: var(--card); color: var(--text);
 }
 .new-todo .btn { min-width: 100px; }
+
+.superset-choices { margin-bottom: 16px; }
+.choice-btn.choice-selected { border: 2px solid var(--primary); background: var(--accent-soft); }

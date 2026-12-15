@@ -110,6 +110,22 @@ export function ProgramScreen({ clientId, programId }: { clientId: string; progr
     return { id: target.it.id, hint: `Joins the superset ${above ? 'above' : 'below'} it (${target.i + 1}).` };
   }
 
+  /** Every superset in the program, numbered as on this page, plus "New superset". */
+  function supersetChoicesFor() {
+    const choices = items!.flatMap((it, i) =>
+      it.kind === 'superset'
+        ? [
+            {
+              id: it.id,
+              label: `Superset ${i + 1}`,
+              detail: it.exercises.length ? it.exercises.map((e) => e.name).join(' → ') : 'No exercises yet',
+            },
+          ]
+        : [],
+    );
+    return [...choices, { id: NEW_SUPERSET, label: 'New superset', detail: 'Made in this exercise’s place' }];
+  }
+
   /** Makes the new superset first if "Superset" was picked with none to join. */
   async function resolveGroup(input: ExerciseInput, atItemId: string): Promise<ExerciseInput> {
     if (input.groupId !== NEW_SUPERSET) return input;
@@ -262,6 +278,7 @@ export function ProgramScreen({ clientId, programId }: { clientId: string; progr
           nameSuggestions={suggestions}
           weightLabelSuggestions={labelSuggestions}
           supersetTarget={supersetTargetFor(dialog.exercise)}
+          supersetChoices={supersetChoicesFor()}
           onCancel={close}
           onDelete={() => setDialog({ kind: 'deleteExercise', exercise: dialog.exercise })}
           onSave={async (input) => {

@@ -204,11 +204,11 @@ it('has one Superset choice that joins the nearest superset or makes one', async
   fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('1A')).toBeInTheDocument();
 
-  // Press joins the superset above it
+  // Press is offered the superset above it first (any superset can be picked)
   fireEvent.click(screen.getByRole('button', { name: 'Edit Press' }));
   d = screen.getByRole('dialog', { name: 'Edit exercise' });
   fireEvent.click(within(d).getByRole('radio', { name: 'Superset' }));
-  expect(within(d).getByText(/Joins the superset above it/)).toBeInTheDocument();
+  expect(within(d).getByRole('radio', { name: /^Superset 1/ })).toBeChecked();
   fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('1B')).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /^Edit superset/ })).toHaveLength(1);
@@ -443,4 +443,40 @@ it('adds a to-do straight on the To Do tab, with or without a client', async () 
   fireEvent.submit(box.closest('form')!); // pressing Return adds it too
   expect(await screen.findByText(/Drew Placeholder · Created /)).toBeInTheDocument();
   expect(await screen.findByLabelText('2 to do')).toBeInTheDocument();
+});
+
+it('moves an edited regular exercise into any superset, not just the nearest', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, addSuperset, defaultExercise, listProgramItems } = await import('./db/programs');
+  const c = await addClient({ name: 'Sam Placeholder' });
+  const p = await createProgram(c.id, 'Day A');
+  const s1 = await addSuperset(p.id);
+  await addExercise(p.id, { ...defaultExercise, name: 'Push-up', type: 'bodyweight', groupId: s1.id });
+  const s2 = await addSuperset(p.id);
+  await addExercise(p.id, { ...defaultExercise, name: 'Lunge', type: 'bodyweight', groupId: s2.id });
+  await addExercise(p.id, { ...defaultExercise, name: 'Plank', type: 'time' });
+
+  window.location.hash = `#/clients/${c.id}/programs/${p.id}`;
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Plank' }));
+  const d = screen.getByRole('dialog', { name: 'Edit exercise' });
+  fireEvent.click(within(d).getByRole('radio', { name: 'Superset' }));
+
+  const which = within(d).getByRole('radiogroup', { name: 'Which superset' });
+  expect(within(which).getAllByRole('radio').map((r) => r.textContent)).toEqual([
+    'Superset 1Push-up',
+    'Superset 2Lunge',
+    'New supersetMade in this exercise’s place',
+  ]);
+  expect(within(which).getByRole('radio', { name: /Superset 2/ })).toBeChecked(); // nearest above by default
+  fireEvent.click(within(which).getByRole('radio', { name: /Superset 1/ }));
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+
+  await waitFor(async () => {
+    const items = await listProgramItems(p.id);
+    expect(items.map((i) => (i.kind === 'superset' ? i.exercises.map((e) => e.name) : i.exercise.name))).toEqual([
+      ['Push-up', 'Plank'],
+      ['Lunge'],
+    ]);
+  });
 });

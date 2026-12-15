@@ -20,6 +20,11 @@ interface Props {
   supersetTarget: { id: string; hint: string };
   /** Hide the Regular / Superset switch (when adding: the button used decides). */
   lockSuperset?: boolean;
+  /**
+   * Every superset the exercise could go in (plus NEW_SUPERSET for a new one).
+   * When given, choosing "Superset" shows these so any of them can be picked.
+   */
+  supersetChoices?: { id: string; label: string; detail?: string }[];
 }
 
 /** groupId value meaning "make a new superset for this exercise when saving". */
@@ -51,6 +56,7 @@ export function ExerciseForm({
   onDelete,
   supersetTarget,
   lockSuperset = false,
+  supersetChoices,
 }: Props) {
   const [ex, setEx] = useState<ExerciseInput>({ ...defaultExercise, ...initial });
   const inSuperset = ex.groupId !== null;
@@ -145,7 +151,25 @@ export function ExerciseForm({
         ))}
       </div>
       )}
-      {inSuperset && ex.groupId !== initial?.groupId && <p className="muted hint">{supersetTarget.hint}</p>}
+      {inSuperset && !lockSuperset && supersetChoices && supersetChoices.length > 1 ? (
+        <div className="choice-list superset-choices" role="radiogroup" aria-label="Which superset">
+          {supersetChoices.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="radio"
+              aria-checked={ex.groupId === c.id}
+              className={`btn choice-btn ${ex.groupId === c.id ? 'choice-selected' : ''}`}
+              onClick={() => set('groupId', c.id)}
+            >
+              <span className="list-title">{c.label}</span>
+              {c.detail && <span className="list-sub">{c.detail}</span>}
+            </button>
+          ))}
+        </div>
+      ) : (
+        inSuperset && ex.groupId !== initial?.groupId && <p className="muted hint">{supersetTarget.hint}</p>
+      )}
 
       <div className="stepper-grid">
         {!inSuperset && (

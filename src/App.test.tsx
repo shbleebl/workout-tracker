@@ -580,3 +580,26 @@ it('runs a group session: a program per person, name tabs, one finish', async ()
   expect(blair.programName).toBe('Day B');
   expect(blair.entries[0].sets[0]).toMatchObject({ weightLb: 100, done: true });
 });
+
+it('edits a to-do on the To Do tab: words, client, and delete', async () => {
+  const { addClient } = await import('./db/clients');
+  const { addTodo } = await import('./db/todos');
+  const c = await addClient({ name: 'Alex Sample' });
+  await addTodo('Order bands');
+  window.location.hash = '#/todo';
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit “Order bands”' }));
+  const d = await screen.findByRole('dialog', { name: 'Edit to-do' });
+  fireEvent.change(within(d).getByLabelText('To-do'), { target: { value: 'Order heavier bands' } });
+  await waitFor(() => expect(within(d).getByRole('option', { name: 'Alex Sample' })).toBeInTheDocument());
+  fireEvent.change(within(d).getByLabelText('Client (optional)'), { target: { value: c.id } });
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const row = await screen.findByRole('button', { name: 'Edit “Order heavier bands”' });
+  expect(row).toHaveTextContent('Alex Sample');
+  expect((await db.todos.toArray())[0]).toMatchObject({ text: 'Order heavier bands', clientId: c.id });
+
+  fireEvent.click(row);
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Edit to-do' })).getByRole('button', { name: 'Delete to-do' }));
+  await waitFor(async () => expect(await db.todos.count()).toBe(0));
+});

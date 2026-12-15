@@ -502,3 +502,10 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .member-title { margin: 0; font-size: 1.5rem; }
 .member-program { font-weight: 500; }
 .group-session [role='tabpanel'] > .session { padding: 0; }
+
+/* Tapping a to-do's words opens its Edit window. */
+.todo-edit-btn {
+  flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer;
+}
+.sheet .new-todo-client { width: 100%; max-width: none; }

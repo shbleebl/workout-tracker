@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Todo } from '../db/db';
-import { addTodo, deleteTodo, listDoneTodos, listOpenTodos, setTodoDone } from '../db/todos';
+import { addTodo, deleteTodo, listDoneTodos, listOpenTodos, setTodoDone, updateTodo } from '../db/todos';
+import { Sheet } from '../components/Sheet';
 import { listClients } from '../db/clients';
 
 function formatCreated(t: number) {
@@ -11,8 +12,71 @@ function formatCreated(t: number) {
   return `${date}, ${time}`;
 }
 
+function ClientSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const clients = useLiveQuery(() => listClients({ archived: false }), []);
+  // Keep an archived client selectable if the to-do already belongs to one.
+  const archived = useLiveQuery(async () => (value && !clients?.some((c) => c.id === value) ? await db.clients.get(value) : undefined), [value, clients]);
+  return (
+    <select className="new-todo-client" aria-label="Client (optional)" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">No client</option>
+      {clients?.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+      {archived && <option value={archived.id}>{archived.name} (archived)</option>}
+    </select>
+  );
+}
+
+/** Change a to-do's words or client, or delete it. */
+function EditTodo({ todo, onClose }: { todo: Todo; onClose: () => void }) {
+  const [text, setText] = useState(todo.text);
+  const [clientId, setClientId] = useState(todo.clientId ?? '');
+  return (
+    <Sheet
+      title="Edit to-do"
+      wide
+      onCancel={onClose}
+      onSubmit={async () => {
+        if (!text.trim()) return;
+        await updateTodo(todo.id, { text, clientId: clientId || null });
+        onClose();
+      }}
+    >
+      <label className="field">
+        <span>To-do</span>
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+      </label>
+      <label className="field">
+        <span>Client</span>
+        <ClientSelect value={clientId} onChange={setClientId} />
+      </label>
+      <div className="sheet-actions">
+        <button
+          type="button"
+          className="btn btn-danger-outline push-left"
+          onClick={async () => {
+            await deleteTodo(todo.id);
+            onClose();
+          }}
+        >
+          Delete to-do
+        </button>
+        <button type="button" className="btn" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={!text.trim()}>
+          Save
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 function TodoRow({ todo, clientName }: { todo: Todo; clientName?: string }) {
   const done = todo.done === 1;
+  const [editing, setEditing] = useState(false);
   return (
     <li className={`todo-row ${done ? 'todo-done' : ''}`}>
       <button
@@ -23,17 +87,18 @@ function TodoRow({ todo, clientName }: { todo: Todo; clientName?: string }) {
       >
         ✓
       </button>
-      <span className="exercise-text">
+      <button className="todo-edit-btn exercise-text" aria-label={`Edit “${todo.text}”`} onClick={() => setEditing(true)}>
         <span className="list-title todo-text">{todo.text}</span>
         <span className="list-sub">
           {clientName ? `${clientName} · ` : ''}Created {formatCreated(todo.createdAt)}
         </span>
-      </span>
+      </button>
       {done && (
         <button className="btn btn-danger-outline" onClick={() => deleteTodo(todo.id)}>
           Delete
         </button>
       )}
+      {editing && <EditTodo todo={todo} onClose={() => setEditing(false)} />}
     </li>
   );
 }
@@ -42,7 +107,6 @@ function TodoRow({ todo, clientName }: { todo: Todo; clientName?: string }) {
 function NewTodo() {
   const [text, setText] = useState('');
   const [clientId, setClientId] = useState('');
-  const clients = useLiveQuery(() => listClients({ archived: false }), []);
   const input = useRef<HTMLInputElement>(null);
   return (
     <form
@@ -64,14 +128,7 @@ function NewTodo() {
         onChange={(e) => setText(e.target.value)}
         enterKeyHint="done"
       />
-      <select className="new-todo-client" aria-label="Client (optional)" value={clientId} onChange={(e) => setClientId(e.target.value)}>
-        <option value="">No client</option>
-        {clients?.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
+      <ClientSelect value={clientId} onChange={setClientId} />
       <button type="submit" className="btn btn-primary" disabled={!text.trim()}>
         Add
       </button>

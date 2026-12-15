@@ -23,6 +23,13 @@ export async function deleteTodo(id: string) {
   await db.todos.delete(id);
 }
 
+/** Changes a to-do's text and/or client. */
+export async function updateTodo(id: string, change: { text: string; clientId: string | null }) {
+  const t = change.text.trim();
+  if (!t) throw new Error('Type the to-do first');
+  await db.todos.update(id, { text: t, clientId: change.clientId });
+}
+
 /** Adds a to-do typed on the To Do tab (not from a session). Client is optional. */
 export async function addTodo(text: string, clientId: string | null = null) {
   const t = text.trim();

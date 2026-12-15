@@ -1,5 +1,5 @@
 import { unzip, zip, strFromU8, strToU8, type Unzipped, type Zippable } from 'fflate';
-import { db, type Client, type DayClient, type Photo, type Program, type ProgramExercise, type Session, type Superset, type Todo } from '../db/db';
+import { db, type Client, type ClientGroup, type DayClient, type Photo, type Program, type ProgramExercise, type Session, type Superset, type Todo } from '../db/db';
 
 /**
  * Backup file: one .zip holding
@@ -20,6 +20,7 @@ export interface BackupData {
   sessions: Session[];
   todos: Todo[];
   dayClients: DayClient[];
+  groups: ClientGroup[];
   photos: Photo[];
 }
 
@@ -39,7 +40,7 @@ export interface BackupSummary {
   photos: number;
 }
 
-const TABLES = ['clients', 'programs', 'exercises', 'supersets', 'sessions', 'todos', 'dayClients', 'photos'] as const;
+const TABLES = ['clients', 'programs', 'exercises', 'supersets', 'sessions', 'todos', 'dayClients', 'groups', 'photos'] as const;
 
 export function summarize(data: BackupData, exportedAt: number): BackupSummary {
   return { exportedAt, clients: data.clients.length, sessions: data.sessions.length, photos: data.photos.length };
@@ -115,7 +116,13 @@ export async function readBackupZip(bytes: Uint8Array): Promise<{ data: BackupDa
       supersets: t.supersets ?? [],
       sessions: (t.sessions ?? []).map((s) => ({ ...s, todoText: s.todoText ?? '' })),
       todos: t.todos ?? [],
-      dayClients: t.dayClients ?? [],
+      // Backups from before groups have one clientId per row.
+      dayClients: (t.dayClients ?? []).map((d) => {
+        const old = d as DayClient & { clientId?: string };
+        const { clientId, ...rest } = old;
+        return { ...rest, clientIds: old.clientIds ?? (clientId ? [clientId] : []), name: old.name ?? '', groupId: old.groupId ?? null };
+      }),
+      groups: t.groups ?? [],
       photos,
     },
   };

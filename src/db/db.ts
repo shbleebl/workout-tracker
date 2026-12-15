@@ -125,12 +125,20 @@ export interface Todo {
   doneAt: number | null;
 }
 
-/** One client on the Today (or Tomorrow) list. */
+/**
+ * One row on the Today (or Tomorrow) list: a single client, or a group of
+ * clients training together (name set, several clientIds).
+ */
 export interface DayClient {
   id: string;
   /** Local date, "YYYY-MM-DD". */
   date: string;
-  clientId: string;
+  /** Who is in this row. One id for a single client. */
+  clientIds: string[];
+  /** Group name, e.g. "Weekend group"; '' for a single client. */
+  name: string;
+  /** The saved group it was added from, if any (editing the day doesn't change the saved group). */
+  groupId: string | null;
   position: number;
   /** Planned times, "HH:MM" (24-hour), or '' if not set. */
   start: string;
@@ -154,6 +162,15 @@ export interface Photo {
   createdAt: number;
 }
 
+/** A saved group of clients who train together, e.g. "Weekend group". */
+export interface ClientGroup {
+  id: string;
+  name: string;
+  clientIds: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export class WorkoutDB extends Dexie {
   clients!: EntityTable<Client, 'id'>;
   programs!: EntityTable<Program, 'id'>;
@@ -163,6 +180,7 @@ export class WorkoutDB extends Dexie {
   todos!: EntityTable<Todo, 'id'>;
   dayClients!: EntityTable<DayClient, 'id'>;
   photos!: EntityTable<Photo, 'id'>;
+  groups!: EntityTable<ClientGroup, 'id'>;
 
   constructor(name = 'workout-tracker') {
     super(name);
@@ -223,6 +241,20 @@ export class WorkoutDB extends Dexie {
       );
     this.version(8).stores({ dayClients: 'id, date, clientId' });
     this.version(9).stores({ photos: 'id, clientId, date' });
+    // v10: Today rows can hold a group; saved groups.
+    this.version(10)
+      .stores({ dayClients: 'id, date, *clientIds', groups: 'id, name' })
+      .upgrade((tx) =>
+        tx
+          .table('dayClients')
+          .toCollection()
+          .modify((d) => {
+            d.clientIds ??= d.clientId ? [d.clientId] : [];
+            d.name ??= '';
+            d.groupId ??= null;
+            delete d.clientId;
+          }),
+      );
   }
 }
 

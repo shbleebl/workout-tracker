@@ -454,3 +454,21 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 
 .superset-choices { margin-bottom: 16px; }
 .choice-btn.choice-selected { border: 2px solid var(--primary); background: var(--accent-soft); }
+
+/* ---- Groups ---- */
+.day-add { margin-top: 0; }
+.day-add .btn { min-height: 64px; font-size: 1.05rem; }
+.group-tag {
+  display: inline-block; padding: 2px 8px; margin-right: 4px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;
+  vertical-align: 2px; background: var(--accent-soft); color: var(--primary);
+}
+.day-group { border-left: 6px solid var(--primary); }
+.group-pick { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+.group-pick .list-row { flex: 1; min-width: 0; }
+.picker-count { margin: 8px 0 0; font-size: 0.85rem; }
+.pick-row { display: flex; align-items: center; gap: 14px; }
+.pick-box {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 8px;
+  border: 2px solid var(--border); font-weight: 700; color: #fff;
+}
+.picked .pick-box { background: var(--primary); border-color: var(--primary); }

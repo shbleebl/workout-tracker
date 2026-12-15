@@ -4,8 +4,9 @@ import type { DayClient } from '../db/db';
 import { listClients } from '../db/clients';
 import { listPrograms } from '../db/programs';
 import { activeSession, startSession } from '../db/sessions';
-import { addDays, addToDay, clearPastDays, dateKey, listDay, moveInDay, removeFromDay, setTimes } from '../db/today';
+import { addDays, addToDay, clearPastDays, dateKey, isGroupRow, listDay, moveInDay, removeFromDay, setDayPeople, setTimes } from '../db/today';
 import { Sheet } from '../components/Sheet';
+import { AddGroupSheet, DayPeopleSheet, peopleSummary } from '../components/GroupSheets';
 import { db } from '../db/db';
 import { navigate } from '../lib/route';
 
@@ -37,6 +38,75 @@ function longDate(key: string) {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
+function MoveButtons({ item, name, index, count }: { item: DayClient; name: string; index: number; count: number }) {
+  return (
+    <div className="day-move">
+      <button className="btn btn-icon" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => moveInDay(item.id, -1)}>
+        ▲
+      </button>
+      <button className="btn btn-icon" aria-label={`Move ${name} down`} disabled={index === count - 1} onClick={() => moveInDay(item.id, 1)}>
+        ▼
+      </button>
+    </div>
+  );
+}
+
+function TimeFields({ item, name }: { item: DayClient; name: string }) {
+  return (
+    <div className="day-times">
+      <label className="time-field">
+        <span>Start</span>
+        <input type="time" aria-label={`${name} start time`} value={item.start} onChange={(e) => setTimes(item.id, { start: e.target.value })} />
+      </label>
+      <span className="muted" aria-hidden>
+        –
+      </span>
+      <label className="time-field">
+        <span>Finish</span>
+        <input type="time" aria-label={`${name} finish time`} value={item.end} onChange={(e) => setTimes(item.id, { end: e.target.value })} />
+      </label>
+    </div>
+  );
+}
+
+const RemoveButton = ({ item, name }: { item: DayClient; name: string }) => (
+  <button className="btn btn-icon btn-remove" aria-label={`Remove ${name} from the list`} onClick={() => removeFromDay(item.id)}>
+    ✕
+  </button>
+);
+
+/** A group training together. Starting a group session comes in part 2. */
+function GroupRow({ item, names, index, count }: { item: DayClient; names: Map<string, string> | undefined; index: number; count: number }) {
+  const [editing, setEditing] = useState(false);
+  const name = item.name || 'Group';
+  return (
+    <li className="day-row day-group">
+      <MoveButtons item={item} name={name} index={index} count={count} />
+      <button className="day-name" aria-label={`Change who’s in ${name}`} onClick={() => setEditing(true)}>
+        <span className="list-title">
+          <span className="group-tag">Group</span> {name}
+        </span>
+        <span className="list-sub">
+          {item.clientIds.length} {item.clientIds.length === 1 ? 'person' : 'people'} · {peopleSummary(item.clientIds, names)}
+        </span>
+      </button>
+      <TimeFields item={item} name={name} />
+      <RemoveButton item={item} name={name} />
+      {editing && (
+        <DayPeopleSheet
+          title={`Who’s in ${name}`}
+          initial={item.clientIds}
+          onCancel={() => setEditing(false)}
+          onSave={async (ids) => {
+            await setDayPeople(item.id, ids);
+            setEditing(false);
+          }}
+        />
+      )}
+    </li>
+  );
+}
+
 function DayRow({
   item,
   name,
@@ -50,62 +120,29 @@ function DayRow({
   count: number;
   isToday: boolean;
 }) {
-  const active = useLiveQuery(async () => (await activeSession(item.clientId)) ?? null, [item.clientId]);
-  const programs = useLiveQuery(() => listPrograms(item.clientId), [item.clientId]);
+  const clientId = item.clientIds[0];
+  const active = useLiveQuery(async () => (await activeSession(clientId)) ?? null, [clientId]);
+  const programs = useLiveQuery(() => listPrograms(clientId), [clientId]);
   const [choosing, setChoosing] = useState(false);
 
   async function start(programId: string) {
-    const s = await startSession(item.clientId, programId);
-    navigate({ name: 'session', clientId: item.clientId, sessionId: s.id });
+    const s = await startSession(clientId, programId);
+    navigate({ name: 'session', clientId: clientId, sessionId: s.id });
   }
 
   return (
     <li className="day-row">
-      <div className="day-move">
-        <button className="btn btn-icon" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => moveInDay(item.id, -1)}>
-          ▲
-        </button>
-        <button
-          className="btn btn-icon"
-          aria-label={`Move ${name} down`}
-          disabled={index === count - 1}
-          onClick={() => moveInDay(item.id, 1)}
-        >
-          ▼
-        </button>
-      </div>
-      <button className="day-name" onClick={() => navigate({ name: 'client', id: item.clientId })}>
+      <MoveButtons item={item} name={name} index={index} count={count} />
+      <button className="day-name" onClick={() => navigate({ name: 'client', id: clientId })}>
         <span className="list-title">{name}</span>
         {active && <span className="list-sub day-live">Session in progress</span>}
       </button>
-      <div className="day-times">
-        <label className="time-field">
-          <span>Start</span>
-          <input
-            type="time"
-            aria-label={`${name} start time`}
-            value={item.start}
-            onChange={(e) => setTimes(item.id, { start: e.target.value })}
-          />
-        </label>
-        <span className="muted" aria-hidden>
-          –
-        </span>
-        <label className="time-field">
-          <span>Finish</span>
-          <input
-            type="time"
-            aria-label={`${name} finish time`}
-            value={item.end}
-            onChange={(e) => setTimes(item.id, { end: e.target.value })}
-          />
-        </label>
-      </div>
+      <TimeFields item={item} name={name} />
       {isToday &&
         (active ? (
           <button
             className="btn btn-primary day-action"
-            onClick={() => navigate({ name: 'session', clientId: item.clientId, sessionId: active.id })}
+            onClick={() => navigate({ name: 'session', clientId: clientId, sessionId: active.id })}
           >
             Resume
           </button>
@@ -119,9 +156,7 @@ function DayRow({
             Start
           </button>
         ))}
-      <button className="btn btn-icon btn-remove" aria-label={`Remove ${name} from the list`} onClick={() => removeFromDay(item.id)}>
-        ✕
-      </button>
+      <RemoveButton item={item} name={name} />
 
       {choosing && programs && (
         <Sheet title={`Start a session for ${name}`} onCancel={() => setChoosing(false)}>
@@ -192,7 +227,7 @@ export function TodayScreen() {
   const date = which === 'today' ? today : addDays(today, 1);
   const list = useLiveQuery(() => listDay(date), [date]);
   const names = useLiveQuery(async () => new Map((await db.clients.toArray()).map((c) => [c.id, c.name])), []);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'client' | 'group' | null>(null);
 
   return (
     <section>
@@ -224,25 +259,47 @@ export function TodayScreen() {
       )}
       {list && list.length > 0 && (
         <ul className="list day-list">
-          {list.map((item, i) => (
-            <DayRow
-              key={item.id}
-              item={item}
-              index={i}
-              count={list.length}
-              name={names?.get(item.clientId) ?? 'Unknown client'}
-              isToday={which === 'today'}
-            />
-          ))}
+          {list.map((item, i) =>
+            isGroupRow(item) ? (
+              <GroupRow key={item.id} item={item} names={names} index={i} count={list.length} />
+            ) : (
+              <DayRow
+                key={item.id}
+                item={item}
+                index={i}
+                count={list.length}
+                name={names?.get(item.clientIds[0]) ?? 'Unknown client'}
+                isToday={which === 'today'}
+              />
+            ),
+          )}
         </ul>
       )}
 
-      <button className="btn btn-primary btn-block btn-start" onClick={() => setAdding(true)}>
-        + Add client
-      </button>
+      <div className="add-row day-add">
+        <button className="btn btn-primary" onClick={() => setAdding('client')}>
+          + Add client
+        </button>
+        <button className="btn btn-primary" onClick={() => setAdding('group')}>
+          + Add group
+        </button>
+      </div>
 
-      {adding && list && (
-        <AddClientSheet date={date} onlist={new Set(list.map((x) => x.clientId))} onClose={() => setAdding(false)} />
+      {adding === 'client' && list && (
+        <AddClientSheet
+          date={date}
+          onlist={new Set(list.filter((x) => !isGroupRow(x)).map((x) => x.clientIds[0]))}
+          onClose={() => setAdding(null)}
+        />
+      )}
+      {adding === 'group' && list && (
+        <AddGroupSheet
+          date={date}
+          dayLabel={which === 'today' ? 'Today' : 'Tomorrow'}
+          onList={new Set(list.flatMap((x) => (x.groupId ? [x.groupId] : [])))}
+          names={names}
+          onClose={() => setAdding(null)}
+        />
       )}
     </section>
   );

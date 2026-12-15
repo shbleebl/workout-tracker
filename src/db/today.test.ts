@@ -25,7 +25,7 @@ it('starts each new client when the previous one finishes', async () => {
   const b = await addToDay(day, 'c2');
   expect(b).toMatchObject({ start: '09:00', end: '10:00', position: 1 });
   await addToDay(addDays(day, 1), 'c3'); // tomorrow is separate
-  expect((await listDay(day)).map((x) => x.clientId)).toEqual(['c1', 'c2']);
+  expect((await listDay(day)).map((x) => x.clientIds[0])).toEqual(['c1', 'c2']);
 });
 
 it('reorders within a day', async () => {
@@ -34,10 +34,10 @@ it('reorders within a day', async () => {
   await addToDay(day, 'c2');
   const c = await addToDay(day, 'c3');
   await moveInDay(c.id, -1);
-  expect((await listDay(day)).map((x) => x.clientId)).toEqual(['c1', 'c3', 'c2']);
+  expect((await listDay(day)).map((x) => x.clientIds[0])).toEqual(['c1', 'c3', 'c2']);
   await moveInDay(c.id, -1);
   await moveInDay(c.id, -1); // already first: no change
-  expect((await listDay(day)).map((x) => x.clientId)).toEqual(['c3', 'c1', 'c2']);
+  expect((await listDay(day)).map((x) => x.clientIds[0])).toEqual(['c3', 'c1', 'c2']);
 });
 
 it('clears past days only, and never touches sessions', async () => {

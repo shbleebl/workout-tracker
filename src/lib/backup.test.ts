@@ -6,7 +6,7 @@ import { finishSession, setSessionTodoText, startSession } from '../db/sessions'
 import { addToDay } from '../db/today';
 import { backupFileName, collectData, makeBackupZip, readBackupZip, restoreData, type BackupData } from './backup';
 
-const TABLES = ['clients', 'programs', 'exercises', 'supersets', 'sessions', 'todos', 'dayClients', 'photos'] as const;
+const TABLES = ['clients', 'programs', 'exercises', 'supersets', 'sessions', 'todos', 'dayClients', 'groups', 'photos'] as const;
 beforeEach(() => Promise.all(TABLES.map((t) => db.table(t).clear())));
 
 // Placeholder bytes stand in for photos: no real images in tests.
@@ -30,6 +30,9 @@ async function sampleData(): Promise<BackupData> {
   await setSessionTodoText(s.id, 'Order a heavier kettlebell');
   await finishSession(s.id);
   await addToDay('2026-12-14', c.id);
+  const { createGroup } = await import('../db/groups');
+  const other = await addClient({ name: 'Morgan Example' });
+  await createGroup({ name: 'Pair', clientIds: [c.id, other.id] });
   const data = await collectData();
   // The test database can't hold real Blobs, so add the photo here instead.
   return { ...data, photos: [placeholderPhoto(c.id)] };
@@ -43,7 +46,7 @@ it('round-trips everything, photos included, through the .zip', async () => {
   for (const t of TABLES.filter((t) => t !== 'photos')) expect(back[t]).toEqual(data[t]);
   expect(back.photos).toHaveLength(1);
   const { blob, thumb, ...meta } = back.photos[0];
-  expect(meta).toEqual({ id: 'ph1', clientId: data.clients[0].id, date: '2026-12-01', note: 'Front', width: 1600, height: 1200, createdAt: 1 });
+  expect(meta).toEqual({ id: 'ph1', clientId: data.photos[0].clientId, date: '2026-12-01', note: 'Front', width: 1600, height: 1200, createdAt: 1 });
   expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([1, 2, 3, 4]);
   expect([...new Uint8Array(await thumb.arrayBuffer())]).toEqual([9, 9]);
 });
@@ -54,7 +57,8 @@ it('restoring replaces what is on the device', async () => {
   await addClient({ name: 'Added after backup' });
   const { data: back } = await readBackupZip(bytes);
   await restoreData(back);
-  expect((await db.clients.toArray()).map((c) => c.name)).toEqual(['Taylor Example']);
+  expect((await db.clients.toArray()).map((c) => c.name).sort()).toEqual(['Morgan Example', 'Taylor Example']);
+  expect((await db.groups.toArray()).map((g) => g.name)).toEqual(['Pair']);
   expect(await db.sessions.count()).toBe(1);
   expect((await db.todos.toArray()).map((t) => t.text)).toEqual(['Order a heavier kettlebell']);
   expect(await db.dayClients.count()).toBe(1);
@@ -69,4 +73,17 @@ it('refuses files that are not backups, with a clear message', async () => {
 
 it('names the file by date', () => {
   expect(backupFileName(new Date(2026, 11, 4).getTime())).toBe('workout-backup-2026-12-04.zip');
+});
+
+it('reads Today rows from backups made before groups', async () => {
+  const old = {
+    format: 'workout-tracker-backup',
+    version: 1,
+    dbVersion: 9,
+    exportedAt: 1,
+    tables: { dayClients: [{ id: 'd1', date: '2026-12-14', clientId: 'c1', position: 0, start: '', end: '', createdAt: 1 }], photos: [] },
+  };
+  const { data } = await readBackupZip(zipSync({ 'data.json': strToU8(JSON.stringify(old)) }));
+  expect(data.dayClients).toEqual([{ id: 'd1', date: '2026-12-14', clientIds: ['c1'], name: '', groupId: null, position: 0, start: '', end: '', createdAt: 1 }]);
+  expect(data.groups).toEqual([]);
 });

@@ -31,10 +31,10 @@ export async function listDay(date: string): Promise<DayClient[]> {
 }
 
 /**
- * Adds a client to a day's list, at the end. The start time defaults to the
- * previous client's finish time, and the finish to one hour after that.
+ * Adds a row to the end of a day's list. The start time defaults to the
+ * previous row's finish time, and the finish to one hour after that.
  */
-export async function addToDay(date: string, clientId: string): Promise<DayClient> {
+async function addRow(date: string, row: Pick<DayClient, 'clientIds' | 'name' | 'groupId'>): Promise<DayClient> {
   return db.transaction('rw', db.dayClients, async () => {
     const list = await listDay(date);
     const last = list[list.length - 1];
@@ -42,7 +42,7 @@ export async function addToDay(date: string, clientId: string): Promise<DayClien
     const item: DayClient = {
       id: crypto.randomUUID(),
       date,
-      clientId,
+      ...row,
       position: (last?.position ?? -1) + 1,
       start,
       end: start ? addMinutes(start, 60) : '',
@@ -52,6 +52,30 @@ export async function addToDay(date: string, clientId: string): Promise<DayClien
     return item;
   });
 }
+
+/** Adds one client to a day's list. */
+export function addToDay(date: string, clientId: string): Promise<DayClient> {
+  return addRow(date, { clientIds: [clientId], name: '', groupId: null });
+}
+
+/**
+ * Adds a saved group to a day's list, leaving out archived clients. The row
+ * keeps its own copy of who is in it, so it can be changed for that day only.
+ */
+export async function addGroupToDay(date: string, groupId: string): Promise<DayClient> {
+  const group = await db.groups.get(groupId);
+  if (!group) throw new Error('That group no longer exists');
+  const active = (await db.clients.bulkGet(group.clientIds)).filter((c) => c && c.archived === 0).map((c) => c!.id);
+  return addRow(date, { clientIds: active, name: group.name, groupId });
+}
+
+/** Changes who is in a group row, for that day only (the saved group is unchanged). */
+export function setDayPeople(id: string, clientIds: string[]) {
+  return db.dayClients.update(id, { clientIds: [...new Set(clientIds)] });
+}
+
+/** True for a group row (named, or more than one person). */
+export const isGroupRow = (item: Pick<DayClient, 'name' | 'clientIds'>) => item.name !== '' || item.clientIds.length > 1;
 
 export function setTimes(id: string, patch: Partial<Pick<DayClient, 'start' | 'end'>>) {
   return db.dayClients.update(id, patch);

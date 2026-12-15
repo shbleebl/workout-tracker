@@ -8,7 +8,7 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 beforeEach(async () => {
   window.location.hash = '';
-  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear(), db.dayClients.clear(), db.photos.clear()]);
+  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear(), db.dayClients.clear(), db.photos.clear(), db.groups.clear()]);
 });
 
 it('switches between the main screens', async () => {
@@ -479,4 +479,46 @@ it('moves an edited regular exercise into any superset, not just the nearest', a
       ['Lunge'],
     ]);
   });
+});
+
+it('makes a saved group, puts it on Today, and changes who is in for the day', async () => {
+  const { addClient } = await import('./db/clients');
+  for (const n of ['Avery Sample', 'Blake Sample', 'Cameron Sample', 'Devon Sample']) await addClient({ name: n });
+  render(<App />);
+
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add group' }));
+  let d = await screen.findByRole('dialog', { name: 'Add group' });
+  expect(await within(d).findByText(/No saved groups yet/)).toBeInTheDocument();
+  fireEvent.click(within(d).getByRole('button', { name: '+ New group' }));
+
+  d = await screen.findByRole('dialog', { name: 'New group' });
+  fireEvent.change(within(d).getByLabelText('Group name'), { target: { value: 'Weekend group' } });
+  for (const n of ['Avery Sample', 'Blake Sample', 'Cameron Sample', 'Devon Sample']) fireEvent.click(await within(d).findByRole('checkbox', { name: new RegExp(n) }));
+  expect(within(d).getByText('4 selected')).toBeInTheDocument();
+  fireEvent.click(within(d).getByRole('button', { name: 'Save and add' }));
+
+  // On the Today list as one row
+  expect(await screen.findByText('4 people · Avery Sample, Blake Sample, Cameron Sample +1')).toBeInTheDocument();
+  expect(screen.getByLabelText('Weekend group start time')).toBeInTheDocument();
+
+  // Devon is away today: change it for today only
+  fireEvent.click(screen.getByRole('button', { name: 'Change who’s in Weekend group' }));
+  d = await screen.findByRole('dialog', { name: 'Who’s in Weekend group' });
+  fireEvent.click(await within(d).findByRole('checkbox', { name: /Devon Sample/ }));
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('3 people · Avery Sample, Blake Sample, Cameron Sample')).toBeInTheDocument();
+
+  // The saved group still has all four, and shows as already on the list
+  fireEvent.click(screen.getByRole('button', { name: '+ Add group' }));
+  d = await screen.findByRole('dialog', { name: 'Add group' });
+  expect(await within(d).findByText(/✓ On the list · 4 people/)).toBeInTheDocument();
+  expect(within(d).getByRole('button', { name: 'Add Weekend group to Today' })).toBeDisabled();
+
+  // Plan it for tomorrow too, in one tap
+  fireEvent.click(within(d).getByRole('button', { name: 'Done' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Tomorrow' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add group' }));
+  d = await screen.findByRole('dialog', { name: 'Add group' });
+  fireEvent.click(await within(d).findByRole('button', { name: 'Add Weekend group to Tomorrow' }));
+  expect(await screen.findByText('4 people · Avery Sample, Blake Sample, Cameron Sample +1')).toBeInTheDocument();
 });

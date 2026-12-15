@@ -114,7 +114,13 @@ export async function readBackupZip(bytes: Uint8Array): Promise<{ data: BackupDa
       programs: t.programs ?? [],
       exercises: t.exercises ?? [],
       supersets: t.supersets ?? [],
-      sessions: (t.sessions ?? []).map((s) => ({ ...s, todoText: s.todoText ?? '' })),
+      sessions: (t.sessions ?? []).map((s) => ({
+        ...s,
+        todoText: s.todoText ?? '',
+        groupSessionId: s.groupSessionId ?? null,
+        groupName: s.groupName ?? '',
+        groupPosition: s.groupPosition ?? 0,
+      })),
       todos: t.todos ?? [],
       // Backups from before groups have one clientId per row.
       dayClients: (t.dayClients ?? []).map((d) => {

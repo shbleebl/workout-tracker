@@ -110,6 +110,12 @@ export interface Session {
   todoText: string;
   entries: SessionEntry[];
   supersets: SessionSuperset[];
+  /** Set when this person trained in a group: every member's session shares it. */
+  groupSessionId: string | null;
+  /** The group's name at the time, e.g. "Weekend group"; '' when not in a group. */
+  groupName: string;
+  /** Order of this person in the group's name strip. */
+  groupPosition: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -253,6 +259,19 @@ export class WorkoutDB extends Dexie {
             d.name ??= '';
             d.groupId ??= null;
             delete d.clientId;
+          }),
+      );
+    // v11: group sessions (each person's session links to the group's).
+    this.version(11)
+      .stores({ sessions: 'id, clientId, programId, startedAt, groupSessionId' })
+      .upgrade((tx) =>
+        tx
+          .table('sessions')
+          .toCollection()
+          .modify((s) => {
+            s.groupSessionId ??= null;
+            s.groupName ??= '';
+            s.groupPosition ??= 0;
           }),
       );
   }

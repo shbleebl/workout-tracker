@@ -6,7 +6,7 @@ import { ClientForm } from '../components/ClientForm';
 import { ClientPhotos } from '../components/ClientPhotos';
 import { NameSheet, Sheet } from '../components/Sheet';
 import { listSessions, progress, startSession } from '../db/sessions';
-import { navigate } from '../lib/route';
+import { navigate, sessionRoute } from '../lib/route';
 
 export function ClientScreen({ id }: { id: string }) {
   // null = looked it up and it doesn't exist; undefined = still loading
@@ -77,10 +77,11 @@ export function ClientScreen({ id }: { id: string }) {
       {active ? (
         <div className="notice notice-session">
           <span>
-            <strong>Session in progress:</strong> {active.programName}, started{' '}
+            <strong>Session in progress:</strong> {active.groupName ? `${active.groupName} · ` : ''}
+            {active.programName}, started{' '}
             {new Date(active.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
           </span>
-          <button className="btn btn-primary" onClick={() => openSession(active.id)}>
+          <button className="btn btn-primary" onClick={() => navigate(sessionRoute(active))}>
             Resume
           </button>
         </div>
@@ -146,6 +147,7 @@ export function ClientScreen({ id }: { id: string }) {
                   <button className="list-row" onClick={() => openSession(s.id)}>
                     <span className="list-title">{shortDate(s.startedAt)}</span>
                     <span className="list-sub">
+                      {s.groupName ? `${s.groupName} · ` : ''}
                       {s.programName} · {p.done} of {p.total} sets
                       {s.notes ? ` · ${s.notes}` : ''}
                     </span>

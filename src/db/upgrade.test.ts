@@ -32,3 +32,17 @@ it('upgrades Today rows saved before groups existed', async () => {
   db.close();
   await Dexie.delete(name);
 });
+
+it('upgrades sessions saved before group sessions existed', async () => {
+  const name = 'upgrade-test-sessions';
+  const old = new Dexie(name);
+  old.version(1).stores({ clients: 'id, name, archived' });
+  old.version(10).stores({ sessions: 'id, clientId, programId, startedAt' });
+  await old.table('sessions').add({ id: 's1', clientId: 'c1', programId: 'p1', programName: 'Day A', startedAt: 1, finishedAt: 2, entries: [], supersets: [] });
+  old.close();
+
+  const db = new WorkoutDB(name);
+  expect(await db.sessions.get('s1')).toMatchObject({ groupSessionId: null, groupName: '', groupPosition: 0, programName: 'Day A' });
+  db.close();
+  await Dexie.delete(name);
+});

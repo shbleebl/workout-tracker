@@ -8,6 +8,8 @@ it('round-trips every route through the URL', () => {
     { name: 'program', clientId: 'a1b2-c3', programId: 'p-9' },
     { name: 'session', clientId: 'a1b2-c3', sessionId: 's-4' },
     { name: 'todo' },
+    { name: 'group', id: 'g1' },
+    { name: 'group', id: 'g1', clientId: 'c1' },
     { name: 'settings' },
   ];
   for (const r of routes) expect(parseRoute(routeToHash(r))).toEqual(r);

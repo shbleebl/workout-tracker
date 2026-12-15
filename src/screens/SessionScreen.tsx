@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Session, SessionEntry, SetLog } from '../db/db';
 import { exerciseHistory, formatHistoryDate } from '../lib/history';
@@ -166,7 +166,17 @@ function ExerciseHeader({ entry, num }: { entry: SessionEntry; num: number }) {
   );
 }
 
-export function SessionScreen({ clientId, sessionId }: { clientId: string; sessionId: string }) {
+/** Set when the session is one person's tab inside a group session. */
+export interface GroupMode {
+  /** The group screen owns the one rest timer; tell it the suggested rest. */
+  onRest: (seconds: number) => void;
+  /** Gives the group screen a way to save anything still being typed. */
+  onRegisterFlush: (flush: () => Promise<void>) => void;
+  /** After this person was removed from the group session. */
+  onRemoved: () => void;
+}
+
+export function SessionScreen({ clientId, sessionId, group }: { clientId: string; sessionId: string; group?: GroupMode }) {
   const session = useLiveQuery(async () => (await getSession(sessionId)) ?? null, [sessionId]);
   const client = useLiveQuery(() => getClient(clientId), [clientId]);
   const allSessions = useLiveQuery(() => listSessions(clientId), [clientId]) ?? [];
@@ -182,7 +192,26 @@ export function SessionScreen({ clientId, sessionId }: { clientId: string; sessi
   >(null);
   const [notes, setNotes] = useState<string | null>(null);
   const [todoText, setTodoText] = useState<string | null>(null);
-  useWakeLock(!!session && session.finishedAt === null);
+  useWakeLock(!group && !!session && session.finishedAt === null);
+
+  // Anything typed but not yet saved (saved on a short delay while typing).
+  const pending = useRef<{ notes: string | null; todo: string | null }>({ notes: null, todo: null });
+  pending.current = { notes, todo: todoText };
+  const flush = useCallback(async () => {
+    const { notes: n, todo } = pending.current;
+    if (n !== null) await setSessionNotes(sessionId, n);
+    if (todo !== null) await setSessionTodoText(sessionId, todo);
+  }, [sessionId]);
+  // Save when leaving (e.g. switching to another person's tab).
+  useEffect(() => () => void flush(), [flush]);
+  useEffect(() => group?.onRegisterFlush(flush), [group, flush]);
+
+  // A group member's session opened on its own goes to the group screen while it's under way.
+  useEffect(() => {
+    if (!group && session?.groupSessionId && session.finishedAt === null) {
+      navigate({ name: 'group', id: session.groupSessionId, clientId: session.clientId });
+    }
+  }, [group, session]);
 
   // Save the notes shortly after typing stops.
   useEffect(() => {
@@ -218,11 +247,12 @@ export function SessionScreen({ clientId, sessionId }: { clientId: string; sessi
 
   async function finish() {
     // Save anything typed in the last half second before finishing.
-    if (notes !== null) await setSessionNotes(sessionId, notes);
-    if (todoText !== null) await setSessionTodoText(sessionId, todoText);
+    await flush();
     await finishSession(sessionId);
-    toClient();
+    if (!group) toClient();
   }
+  const suggestRest = (seconds: number) =>
+    group ? group.onRest(seconds) : setRestSuggestion((r) => ({ seconds, key: r.key + 1 }));
   const date = new Date(session.startedAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   function toggleDone(entryIndex: number, setIndex: number) {
@@ -235,11 +265,10 @@ export function SessionScreen({ clientId, sessionId }: { clientId: string; sessi
     if (entry.groupId) {
       const members = session!.entries.map((e, i) => ({ e, i })).filter(({ e }) => e.groupId === entry.groupId);
       if (members[members.length - 1].i === entryIndex) {
-        const rest = session!.supersets.find((s) => s.id === entry.groupId)?.restSeconds ?? 0;
-        setRestSuggestion((r) => ({ seconds: rest, key: r.key + 1 }));
+        suggestRest(session!.supersets.find((s) => s.id === entry.groupId)?.restSeconds ?? 0);
       }
     } else {
-      setRestSuggestion((r) => ({ seconds: entry.restSeconds, key: r.key + 1 }));
+      suggestRest(entry.restSeconds);
     }
   }
 
@@ -257,20 +286,33 @@ export function SessionScreen({ clientId, sessionId }: { clientId: string; sessi
 
   return (
     <section className="session">
-      {back}
+      {!group && back}
       <div className="screen-header">
         <div>
-          <h1>{session.programName}</h1>
+          {group ? (
+            <h2 className="member-title">
+              {client?.name ?? 'Client'} <span className="muted member-program">· {session.programName}</span>
+            </h2>
+          ) : (
+            <h1>{session.programName}</h1>
+          )}
           <p className="muted session-sub">
-            {date} · {done} of {total} sets done
+            {!group && `${date} · `}
+            {done} of {total} sets done
             {session.finishedAt !== null && ' · Finished'}
           </p>
         </div>
         <div className="header-actions">
           <button className="btn btn-danger-outline" onClick={() => setDialog('delete')}>
-            Delete
+            {group ? 'Remove' : 'Delete'}
           </button>
-          {!finished ? (
+          {group ? (
+            !finished && (
+              <button className="btn" onClick={finish}>
+                Finish {client?.name.split(' ')[0] ?? 'this person'} only
+              </button>
+            )
+          ) : !finished ? (
             <button className="btn btn-primary" onClick={finish}>
               Finish session
             </button>
@@ -426,17 +468,18 @@ export function SessionScreen({ clientId, sessionId }: { clientId: string; sessi
           : 'Each line is added to the To Do tab when you finish the session.'}
       </p>
 
-      {!finished ? (
-        <button className="btn btn-primary btn-block btn-finish" onClick={finish}>
-          Finish session
-        </button>
-      ) : (
-        <button className="btn btn-primary btn-block btn-finish" onClick={toClient}>
-          Done
-        </button>
-      )}
+      {!group &&
+        (!finished ? (
+          <button className="btn btn-primary btn-block btn-finish" onClick={finish}>
+            Finish session
+          </button>
+        ) : (
+          <button className="btn btn-primary btn-block btn-finish" onClick={toClient}>
+            Done
+          </button>
+        ))}
 
-      <RestBar sessionId={sessionId} suggested={restSuggestion} />
+      {!group && <RestBar sessionId={sessionId} suggested={restSuggestion} />}
 
       {dialog === 'add' && (
         <ExerciseForm
@@ -506,18 +549,30 @@ export function SessionScreen({ clientId, sessionId }: { clientId: string; sessi
           }}
         />
       )}
-      {dialog === 'delete' && (
-        <ConfirmSheet
-          title="Delete session?"
-          message={`This ${session.programName} session from ${date} will be deleted. This can't be undone.`}
-          confirmLabel="Delete session"
-          onCancel={() => setDialog(null)}
-          onConfirm={async () => {
-            await deleteSession(sessionId);
-            toClient();
-          }}
-        />
-      )}
+      {dialog === 'delete' &&
+        (group ? (
+          <ConfirmSheet
+            title={`Remove ${client?.name ?? 'this person'}?`}
+            message={`${client?.name ?? 'Their'}’s log from this session will be deleted. To keep what they did, use “Finish ${client?.name.split(' ')[0] ?? 'them'} only” instead.`}
+            confirmLabel="Remove and delete log"
+            onCancel={() => setDialog(null)}
+            onConfirm={async () => {
+              await deleteSession(sessionId);
+              group.onRemoved();
+            }}
+          />
+        ) : (
+          <ConfirmSheet
+            title="Delete session?"
+            message={`This ${session.programName} session from ${date} will be deleted. This can't be undone.`}
+            confirmLabel="Delete session"
+            onCancel={() => setDialog(null)}
+            onConfirm={async () => {
+              await deleteSession(sessionId);
+              toClient();
+            }}
+          />
+        ))}
     </section>
   );
 }

@@ -522,3 +522,61 @@ it('makes a saved group, puts it on Today, and changes who is in for the day', a
   fireEvent.click(await within(d).findByRole('button', { name: 'Add Weekend group to Tomorrow' }));
   expect(await screen.findByText('4 people · Avery Sample, Blake Sample, Cameron Sample +1')).toBeInTheDocument();
 });
+
+it('runs a group session: a program per person, name tabs, one finish', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, defaultExercise } = await import('./db/programs');
+  const { createGroup } = await import('./db/groups');
+  const { addGroupToDay, dateKey } = await import('./db/today');
+  const people: { id: string }[] = [];
+  for (const n of ['Alex Sample', 'Blair Sample', 'Casey Sample']) {
+    const c = await addClient({ name: n });
+    const a = await createProgram(c.id, 'Day A');
+    await addExercise(a.id, { ...defaultExercise, name: 'Goblet squat', sets: 1, weightLb: 30 });
+    const b = await createProgram(c.id, 'Day B');
+    await addExercise(b.id, { ...defaultExercise, name: 'Deadlift', sets: 1, weightLb: 95 });
+    people.push(c);
+  }
+  const g = await createGroup({ name: 'Weekend group', clientIds: people.map((p) => p.id) });
+  await addGroupToDay(dateKey(), g.id);
+
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  const d = await screen.findByRole('dialog', { name: 'Start Weekend group' });
+  // Blair does Day B today; Casey isn't here
+  await waitFor(() => expect(within(d).getByLabelText('Blair Sample program')).toBeInTheDocument());
+  const blairProgram = within(d).getByLabelText<HTMLSelectElement>('Blair Sample program');
+  fireEvent.change(blairProgram, { target: { value: within(blairProgram).getByRole<HTMLOptionElement>('option', { name: 'Day B' }).value } });
+  await waitFor(() => expect(within(d).getByRole('checkbox', { name: 'Casey Sample is here' })).toBeChecked());
+  fireEvent.click(within(d).getByRole('checkbox', { name: 'Casey Sample is here' }));
+  fireEvent.click(within(d).getByRole('button', { name: 'Start session (2 people)' }));
+
+  // Group screen: Alex's tab first
+  expect(await screen.findByRole('heading', { name: 'Weekend group' })).toBeInTheDocument();
+  const tabs = await screen.findAllByRole('tab');
+  expect(tabs.map((t) => t.textContent)).toEqual(['Alex Sample0/1', 'Blair Sample0/1']);
+  expect(await screen.findByLabelText('Goblet squat set 1 weight')).toHaveValue('30');
+
+  // Switch to Blair and log her deadlift at 100
+  fireEvent.click(screen.getByRole('tab', { name: /Blair Sample/ }));
+  const weight = await screen.findByLabelText('Deadlift set 1 weight');
+  expect(weight).toHaveValue('95');
+  fireEvent.click(screen.getByRole('button', { name: /Increase Deadlift set 1 weight/ }));
+  await waitFor(() => expect(screen.getByLabelText('Deadlift set 1 weight')).toHaveValue('100'));
+  fireEvent.click(screen.getByRole('button', { name: 'Deadlift set 1 done' }));
+  await waitFor(() => expect(screen.getByRole('tab', { name: /Blair Sample/ })).toHaveTextContent('✓ Blair Sample1/1'));
+
+  // Back on Alex: his own log is unchanged
+  fireEvent.click(screen.getByRole('tab', { name: /Alex Sample/ }));
+  expect(await screen.findByLabelText('Goblet squat set 1 weight')).toHaveValue('30');
+
+  // One finish for everyone
+  fireEvent.click(screen.getAllByRole('button', { name: 'Finish group session' })[1]);
+  expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+  const sessions = await db.sessions.toArray();
+  expect(sessions).toHaveLength(2);
+  expect(sessions.every((s) => s.finishedAt !== null && s.groupName === 'Weekend group')).toBe(true);
+  const blair = sessions.find((s) => s.clientId === people[1].id)!;
+  expect(blair.programName).toBe('Day B');
+  expect(blair.entries[0].sets[0]).toMatchObject({ weightLb: 100, done: true });
+});

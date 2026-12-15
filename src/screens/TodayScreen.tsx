@@ -8,7 +8,9 @@ import { addDays, addToDay, clearPastDays, dateKey, isGroupRow, listDay, moveInD
 import { Sheet } from '../components/Sheet';
 import { AddGroupSheet, DayPeopleSheet, peopleSummary } from '../components/GroupSheets';
 import { db } from '../db/db';
-import { navigate } from '../lib/route';
+import { navigate, sessionRoute } from '../lib/route';
+import { StartGroupSheet } from '../components/StartGroupSheet';
+import { activeGroupSessionFor } from '../db/groupSessions';
 
 /** Today's date key. Changes at midnight (and when the app comes back after being away). */
 function useTodayKey() {
@@ -75,9 +77,23 @@ const RemoveButton = ({ item, name }: { item: DayClient; name: string }) => (
   </button>
 );
 
-/** A group training together. Starting a group session comes in part 2. */
-function GroupRow({ item, names, index, count }: { item: DayClient; names: Map<string, string> | undefined; index: number; count: number }) {
+/** A group training together: one row, one time, one Start for everyone. */
+function GroupRow({
+  item,
+  names,
+  index,
+  count,
+  isToday,
+}: {
+  item: DayClient;
+  names: Map<string, string> | undefined;
+  index: number;
+  count: number;
+  isToday: boolean;
+}) {
   const [editing, setEditing] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const running = useLiveQuery(async () => (await activeGroupSessionFor(item.clientIds)) ?? null, [item.clientIds.join()]);
   const name = item.name || 'Group';
   return (
     <li className="day-row day-group">
@@ -91,7 +107,25 @@ function GroupRow({ item, names, index, count }: { item: DayClient; names: Map<s
         </span>
       </button>
       <TimeFields item={item} name={name} />
+      {isToday &&
+        (running ? (
+          <button className="btn btn-primary day-action" onClick={() => navigate({ name: 'group', id: running })}>
+            Resume
+          </button>
+        ) : (
+          <button className="btn btn-primary day-action" disabled={item.clientIds.length === 0} onClick={() => setStarting(true)}>
+            Start
+          </button>
+        ))}
       <RemoveButton item={item} name={name} />
+      {starting && (
+        <StartGroupSheet
+          name={name}
+          clientIds={item.clientIds}
+          onCancel={() => setStarting(false)}
+          onStarted={(id) => navigate({ name: 'group', id })}
+        />
+      )}
       {editing && (
         <DayPeopleSheet
           title={`Who’s in ${name}`}
@@ -142,7 +176,7 @@ function DayRow({
         (active ? (
           <button
             className="btn btn-primary day-action"
-            onClick={() => navigate({ name: 'session', clientId: clientId, sessionId: active.id })}
+            onClick={() => navigate(sessionRoute(active))}
           >
             Resume
           </button>
@@ -261,7 +295,7 @@ export function TodayScreen() {
         <ul className="list day-list">
           {list.map((item, i) =>
             isGroupRow(item) ? (
-              <GroupRow key={item.id} item={item} names={names} index={i} count={list.length} />
+              <GroupRow key={item.id} item={item} names={names} index={i} count={list.length} isToday={which === 'today'} />
             ) : (
               <DayRow
                 key={item.id}

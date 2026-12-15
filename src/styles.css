@@ -472,3 +472,33 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
   border: 2px solid var(--border); font-weight: 700; color: #fff;
 }
 .picked .pick-box { background: var(--primary); border-color: var(--primary); }
+
+/* ---- Starting a group session ---- */
+.start-group-list { max-height: 55vh; overflow-y: auto; }
+.start-person { display: flex; align-items: center; gap: 14px; padding: 8px 12px; min-height: 72px; }
+.start-person-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pick-box-btn { min-width: 56px; min-height: 56px; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.pick-box-btn:disabled { opacity: 0.35; }
+.program-select {
+  min-height: var(--tap); min-width: 200px; max-width: 280px; padding: 0 12px; font: inherit; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+}
+
+/* ---- Group session ---- */
+.name-strip {
+  display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 12px; margin: 0 0 8px;
+  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+}
+.name-tab {
+  flex: none; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-height: 64px; min-width: 120px; padding: 6px 16px; border-radius: 14px; border: 2px solid var(--border);
+  background: var(--card); color: var(--text); font: inherit; cursor: pointer;
+}
+.name-tab.active { border-color: var(--primary); background: var(--accent-soft); }
+.name-tab-name { font-weight: 700; white-space: nowrap; }
+.name-tab-progress { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.name-tab.complete .name-tab-name { color: var(--success-text); }
+.name-tab-add { border-style: dashed; color: var(--primary); align-items: center; font-weight: 700; }
+.member-title { margin: 0; font-size: 1.5rem; }
+.member-program { font-weight: 500; }
+.group-session [role='tabpanel'] > .session { padding: 0; }

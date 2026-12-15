@@ -86,6 +86,9 @@ export async function startSession(clientId: string, programId: string): Promise
       supersets: items.flatMap((i) =>
         i.kind === 'superset' && i.exercises.length ? [{ id: i.id, restSeconds: i.superset.restSeconds }] : [],
       ),
+      groupSessionId: null,
+      groupName: '',
+      groupPosition: 0,
       createdAt: now,
       updatedAt: now,
     };

@@ -25,6 +25,9 @@ const session = (day: number, entries: SessionEntry[]): Session => ({
   todoText: '',
   entries,
   supersets: [],
+  groupSessionId: null,
+  groupName: '',
+  groupPosition: 0,
   createdAt: 0,
   updatedAt: 0,
 });

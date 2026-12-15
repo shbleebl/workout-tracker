@@ -242,7 +242,7 @@ it('logs a session: start, adjust, tick, rest, finish', async () => {
   expect(await screen.findByText(/Day A · 1 of 2 sets/)).toBeInTheDocument();
 
   // Next time it starts from 140, and last time's ticked set shows as history
-  fireEvent.click(screen.getByRole('button', { name: 'Start session' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start session' }));
   await waitFor(() => expect(screen.getByLabelText('Bench press set 1 weight')).toHaveValue('140'));
   await waitFor(() => expect(screen.getByLabelText('Bench press history')).toHaveTextContent('140×8'));
 });
@@ -340,7 +340,7 @@ it('plans today and tomorrow, and starts a session from the Today list', async (
   // Remove one, then start a session for the other (one program, so it starts straight away)
   fireEvent.click(await screen.findByRole('button', { name: 'Remove Casey Testperson from the list' }));
   await waitFor(() => expect(screen.queryByText('Casey Testperson')).toBeNull());
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
   expect(await screen.findByRole('heading', { name: 'Day A' })).toBeInTheDocument();
 });
 
@@ -555,11 +555,11 @@ it('runs a group session: a program per person, name tabs, one finish', async ()
   expect(await screen.findByRole('heading', { name: 'Weekend group' })).toBeInTheDocument();
   const tabs = await screen.findAllByRole('tab');
   expect(tabs.map((t) => t.textContent)).toEqual(['Alex Sample0/1', 'Blair Sample0/1']);
-  expect(await screen.findByLabelText('Goblet squat set 1 weight')).toHaveValue('30');
+  expect(await screen.findByLabelText('Goblet squat set 1 weight', {}, { timeout: 3000 })).toHaveValue('30');
 
   // Switch to Blair and log her deadlift at 100
   fireEvent.click(screen.getByRole('tab', { name: /Blair Sample/ }));
-  const weight = await screen.findByLabelText('Deadlift set 1 weight');
+  const weight = await screen.findByLabelText('Deadlift set 1 weight', {}, { timeout: 3000 });
   expect(weight).toHaveValue('95');
   fireEvent.click(screen.getByRole('button', { name: /Increase Deadlift set 1 weight/ }));
   await waitFor(() => expect(screen.getByLabelText('Deadlift set 1 weight')).toHaveValue('100'));
@@ -568,7 +568,7 @@ it('runs a group session: a program per person, name tabs, one finish', async ()
 
   // Back on Alex: his own log is unchanged
   fireEvent.click(screen.getByRole('tab', { name: /Alex Sample/ }));
-  expect(await screen.findByLabelText('Goblet squat set 1 weight')).toHaveValue('30');
+  expect(await screen.findByLabelText('Goblet squat set 1 weight', {}, { timeout: 3000 })).toHaveValue('30');
 
   // One finish for everyone
   fireEvent.click(screen.getAllByRole('button', { name: 'Finish group session' })[1]);

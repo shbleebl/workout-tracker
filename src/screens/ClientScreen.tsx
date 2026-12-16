@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getClient, setArchived, updateClient } from '../db/clients';
+import { DeleteClientSheet } from '../components/DeleteClientSheet';
 import { createProgram, listPrograms } from '../db/programs';
 import { ImportProgramsButton, ShareProgramsSheet } from '../components/ProgramSharing';
 import { ClientForm } from '../components/ClientForm';
@@ -18,6 +19,7 @@ export function ClientScreen({ id }: { id: string }) {
   const [choosingProgram, setChoosingProgram] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const sessions = useLiveQuery(() => listSessions(id), [id]);
 
   if (client === undefined) return null;
@@ -57,10 +59,20 @@ export function ClientScreen({ id }: { id: string }) {
       {archived && (
         <div className="notice">
           <span>This client is archived and hidden from the client list.</span>
+          <button className="btn btn-danger-outline" onClick={() => setDeleting(true)}>
+            Delete client
+          </button>
           <button className="btn btn-primary" onClick={() => setArchived(client.id, false)}>
             Restore
           </button>
         </div>
+      )}
+      {deleting && (
+        <DeleteClientSheet
+          client={client}
+          onCancel={() => setDeleting(false)}
+          onDeleted={() => navigate({ name: 'clients' })}
+        />
       )}
       <div className="screen-header">
         <h1>{client.name}</h1>

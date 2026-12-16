@@ -54,3 +54,52 @@ export async function listClients(opts: { archived: boolean; search?: string }):
 export async function countArchived(): Promise<number> {
   return db.clients.where('archived').equals(1).count();
 }
+
+/** What deleting a client would remove, for the confirm window. */
+export async function clientDataCounts(id: string) {
+  const [programs, sessions, photos, todos] = await Promise.all([
+    db.programs.where('clientId').equals(id).count(),
+    db.sessions.where('clientId').equals(id).count(),
+    db.photos.where('clientId').equals(id).count(),
+    db.todos.filter((t) => t.clientId === id).count(),
+  ]);
+  return { programs, sessions, photos, todos };
+}
+
+/**
+ * Deletes an archived client and everything that is theirs: programs (with
+ * exercises and supersets), sessions, photos and to-dos. They are also taken
+ * off day lists and saved groups; a saved group left with fewer than two
+ * people is deleted. All or nothing. Other clients' data is never touched,
+ * including the other people's sessions from a group session.
+ */
+export async function deleteClient(id: string): Promise<void> {
+  await db.transaction(
+    'rw',
+    [db.clients, db.programs, db.exercises, db.supersets, db.sessions, db.photos, db.todos, db.dayClients, db.groups],
+    async () => {
+      const client = await db.clients.get(id);
+      if (!client) return;
+      if (client.archived !== 1) throw new Error('Archive the client before deleting them');
+      const programIds = await db.programs.where('clientId').equals(id).primaryKeys();
+      await db.exercises.where('programId').anyOf(programIds).delete();
+      await db.supersets.where('programId').anyOf(programIds).delete();
+      await db.programs.bulkDelete(programIds);
+      await db.sessions.where('clientId').equals(id).delete();
+      await db.photos.where('clientId').equals(id).delete();
+      await db.todos.filter((t) => t.clientId === id).delete();
+      for (const row of await db.dayClients.where('clientIds').equals(id).toArray()) {
+        const left = row.clientIds.filter((c) => c !== id);
+        if (left.length === 0) await db.dayClients.delete(row.id);
+        else await db.dayClients.update(row.id, { clientIds: left });
+      }
+      for (const g of await db.groups.toArray()) {
+        if (!g.clientIds.includes(id)) continue;
+        const left = g.clientIds.filter((c) => c !== id);
+        if (left.length < 2) await db.groups.delete(g.id);
+        else await db.groups.update(g.id, { clientIds: left, updatedAt: Date.now() });
+      }
+      await db.clients.delete(id);
+    },
+  );
+}

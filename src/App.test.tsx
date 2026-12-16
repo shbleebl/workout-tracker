@@ -645,3 +645,24 @@ it('shares programs from a client page and imports them on another', async () =>
   expect(await screen.findByRole('button', { name: /Day B/ })).toBeInTheDocument();
   expect((await db.programs.where('clientId').equals(blair.id).toArray()).map((p) => p.name).sort()).toEqual(['Day A', 'Day B']);
 });
+
+it('deletes an archived client for good after a confirm', async () => {
+  const { addClient, setArchived } = await import('./db/clients');
+  const { createProgram } = await import('./db/programs');
+  const c = await addClient({ name: 'Alex Sample' });
+  await createProgram(c.id, 'Day A');
+  await addClient({ name: 'Blair Sample' });
+  window.location.hash = `#/clients/${c.id}`;
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Alex Sample' })).toBeInTheDocument();
+  // Not offered until the client is archived
+  expect(screen.queryByRole('button', { name: 'Delete client' })).toBeNull();
+  await setArchived(c.id, true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete client' }));
+  const d = await screen.findByRole('dialog', { name: 'Delete Alex Sample?' });
+  await waitFor(() => expect(d).toHaveTextContent('1 program, 0 sessions, 0 photos and 0 to-dos'));
+  fireEvent.click(within(d).getByRole('button', { name: 'Delete forever' }));
+  expect(await screen.findByRole('heading', { name: 'Clients' })).toBeInTheDocument();
+  expect((await db.clients.toArray()).map((x) => x.name)).toEqual(['Blair Sample']);
+  expect(await db.programs.count()).toBe(0);
+});

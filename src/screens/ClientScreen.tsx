@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getClient, setArchived, updateClient } from '../db/clients';
 import { createProgram, listPrograms } from '../db/programs';
+import { ImportProgramsButton, ShareProgramsSheet } from '../components/ProgramSharing';
 import { ClientForm } from '../components/ClientForm';
 import { ClientPhotos } from '../components/ClientPhotos';
 import { NameSheet, Sheet } from '../components/Sheet';
@@ -16,6 +17,7 @@ export function ClientScreen({ id }: { id: string }) {
   const [creatingProgram, setCreatingProgram] = useState(false);
   const [choosingProgram, setChoosingProgram] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const sessions = useLiveQuery(() => listSessions(id), [id]);
 
   if (client === undefined) return null;
@@ -107,10 +109,17 @@ export function ClientScreen({ id }: { id: string }) {
       <div className="card">
         <div className="card-header">
           <h2>Programs</h2>
-          <button className="btn btn-primary" onClick={() => setCreatingProgram(true)}>
-            + New program
-          </button>
+          <div className="header-actions">
+            <ImportProgramsButton clientId={client.id} clientName={client.name} />
+            <button className="btn" disabled={!programs?.length} onClick={() => setSharing(true)}>
+              Share
+            </button>
+            <button className="btn btn-primary" onClick={() => setCreatingProgram(true)}>
+              + New program
+            </button>
+          </div>
         </div>
+        {sharing && programs && <ShareProgramsSheet programs={programs} onClose={() => setSharing(false)} />}
         {programs && programs.length === 0 && <p className="muted">No programs yet.</p>}
         {programs && programs.length > 0 && (
           <ul className="list">

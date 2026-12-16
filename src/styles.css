@@ -520,3 +520,12 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
   text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer;
 }
 .sheet .new-todo-client { width: 100%; max-width: none; }
+
+/* ---- Sharing programs ---- */
+.share-programs { max-height: 34vh; overflow-y: auto; margin-bottom: 16px; }
+.share-audience { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.share-audience .choice-btn { margin: 0; }
+.share-notes { width: 100%; margin-bottom: 8px; }
+.share-message { color: var(--success-text); font-weight: 600; }
+.import-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; }
+.import-done { color: var(--success-text); font-weight: 600; align-self: center; }

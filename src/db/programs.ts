@@ -88,7 +88,7 @@ export const defaultExercise: ExerciseInput = {
 
 const nonNeg = (n: number) => (Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0);
 
-function cleanExercise(input: ExerciseInput): ExerciseInput {
+export function cleanExercise(input: ExerciseInput): ExerciseInput {
   if (input.type === 'weight' && input.weightMode === 'label' && !input.weightLabel.trim()) {
     throw new Error('Enter the band or weight, e.g. Red band');
   }

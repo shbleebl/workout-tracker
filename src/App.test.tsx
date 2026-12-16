@@ -603,3 +603,45 @@ it('edits a to-do on the To Do tab: words, client, and delete', async () => {
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Edit to-do' })).getByRole('button', { name: 'Delete to-do' }));
   await waitFor(async () => expect(await db.todos.count()).toBe(0));
 });
+
+it('shares programs from a client page and imports them on another', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, defaultExercise } = await import('./db/programs');
+  const alex = await addClient({ name: 'Alex Sample' });
+  const a = await createProgram(alex.id, 'Day A');
+  await addExercise(a.id, { ...defaultExercise, name: 'Goblet squat', weightLb: 35, notes: 'Heels on plates' });
+  const b = await createProgram(alex.id, 'Day B');
+  await addExercise(b.id, { ...defaultExercise, name: 'Deadlift', weightLb: 95 });
+  const blair = await addClient({ name: 'Blair Sample' });
+
+  // The share sheet isn't available in the test browser, so the text is copied
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  window.location.hash = `#/clients/${alex.id}`;
+  render(<App />);
+  const shareBtn = await screen.findByRole('button', { name: 'Share' });
+  await waitFor(() => expect(shareBtn).toBeEnabled()); // once the programs have loaded
+  fireEvent.click(shareBtn);
+  const d = await screen.findByRole('dialog', { name: 'Share programs' });
+  fireEvent.click(within(d).getByRole('checkbox', { name: /Day B/ })); // only Day A
+  expect(within(d).getByRole('radio', { name: /The client/ })).toBeChecked();
+  fireEvent.click(within(d).getByRole('button', { name: 'Share 1 program' }));
+  expect(await within(d).findByText('Copied. Paste it into a text message.')).toBeInTheDocument();
+  expect(writeText).toHaveBeenCalledWith('Day A\n1. Goblet squat: 3 × 10 @ 35 lb');
+  fireEvent.click(within(d).getByRole('button', { name: 'Cancel' }));
+
+  // Import a file on Blair's page
+  const { collectPrograms, makeShareFile } = await import('./lib/share');
+  const text = makeShareFile(await collectPrograms([a.id, b.id]));
+  window.location.hash = `#/clients/${blair.id}`;
+  await screen.findByRole('heading', { name: 'Blair Sample' });
+  fireEvent.change(screen.getByLabelText('Programs file'), {
+    target: { files: [new File([text], 'Day A + Day B.workout.json', { type: 'application/json' })] },
+  });
+  const imp = await screen.findByRole('dialog', { name: 'Import programs' });
+  expect(within(imp).getByText('Day B')).toBeInTheDocument();
+  fireEvent.click(within(imp).getByRole('button', { name: 'Add 2 programs' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Added 2 programs.');
+  expect(await screen.findByRole('button', { name: /Day B/ })).toBeInTheDocument();
+  expect((await db.programs.where('clientId').equals(blair.id).toArray()).map((p) => p.name).sort()).toEqual(['Day A', 'Day B']);
+});

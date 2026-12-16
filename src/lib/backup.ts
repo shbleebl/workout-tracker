@@ -158,8 +158,8 @@ export const rememberBackup = (t: number) => localStorage.setItem(LAST_KEY, Stri
  * Hands the file to the iPad: the share sheet (Save to Files, AirDrop…) where
  * available, otherwise a normal download. Returns false if the trainer cancelled.
  */
-export async function saveFile(bytes: Uint8Array, name: string): Promise<boolean> {
-  const file = new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'application/zip' });
+export async function saveFile(bytes: Uint8Array, name: string, type = 'application/zip'): Promise<boolean> {
+  const file = new File([bytes as Uint8Array<ArrayBuffer>], name, { type });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: name });

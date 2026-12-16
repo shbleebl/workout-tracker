@@ -34,6 +34,7 @@
   --badge: #e53935;
   --chip: #f2f4f7;
   --tap: 56px; /* minimum height for anything you tap */
+  --tabbar: 80px; /* bottom tab bar height in portrait, not counting the home-bar area */
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 18px;
   color: var(--text);
@@ -87,7 +88,8 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .app {
   display: flex;
   height: 100%;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* No bottom padding: the tab bar and content reach the bottom edge and pad themselves for the home bar. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 /* Landscape-first: navigation down the left edge, content on the right. */
@@ -96,7 +98,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   flex-direction: column;
   gap: 8px;
   width: 160px;
-  padding: 16px 12px;
+  padding: 16px 12px calc(16px + env(safe-area-inset-bottom));
   background: var(--card);
   border-right: 1px solid var(--border);
 }
@@ -112,7 +114,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 .nav-btn.active { background: var(--primary); color: var(--on-primary); }
 
-.content { flex: 1; overflow-y: auto; padding: 24px 32px; }
+.content { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 32px calc(24px + env(safe-area-inset-bottom)); }
 h1 { margin: 0 0 16px; font-size: 1.8rem; }
 h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .muted { color: var(--muted); }
@@ -155,7 +157,12 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 /* Portrait fallback: navigation moves to the bottom. */
 @media (orientation: portrait) {
   .app { flex-direction: column-reverse; }
-  .sidebar { flex-direction: row; width: auto; border-right: none; border-top: 1px solid var(--border); }
+  .sidebar {
+    flex-direction: row; flex: none; width: auto; border-right: none; border-top: 1px solid var(--border);
+    height: calc(var(--tabbar) + env(safe-area-inset-bottom)); box-sizing: border-box;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .content { padding-bottom: 24px; }
   .nav-btn { flex: 1; text-align: center; }
 }
 
@@ -323,7 +330,7 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 
 /* ---- Rest timer bar ---- */
 .rest-bar {
-  position: fixed; left: 160px; right: 0; bottom: 0; z-index: 5;
+  position: fixed; left: calc(160px + env(safe-area-inset-left)); right: 0; bottom: 0; z-index: 5;
   display: flex; align-items: center; gap: 12px;
   padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
   background: var(--card); border-top: 1px solid var(--border); box-shadow: 0 -4px 16px var(--shadow-soft);
@@ -339,7 +346,11 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .rest-big { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-right: auto; }
 .rest-ringing { background: var(--ring); animation: flash 0.6s ease-in-out infinite alternate; }
 @keyframes flash { from { background: var(--ring); } to { background: var(--ring-2); } }
-@media (orientation: portrait) { .rest-bar { left: 0; bottom: 72px; } .rest-presets { display: none; } }
+/* Portrait: sits right on top of the bottom tab bar. */
+@media (orientation: portrait) {
+  .rest-bar { left: 0; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: 12px; }
+  .rest-presets { display: none; }
+}
 .inline-num { display: inline-grid; width: 30px; height: 30px; font-size: 0.9rem; margin-right: 6px; vertical-align: middle; }
 .field-help { font-size: 0.85rem; margin: -10px 0 16px; }
 .btn-finish { min-height: 72px; font-size: 1.2rem; margin-top: 8px; }

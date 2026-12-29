@@ -5,6 +5,7 @@ import { DeleteClientSheet } from '../components/DeleteClientSheet';
 import { createProgram, listPrograms } from '../db/programs';
 import { ImportProgramsButton, ShareProgramsSheet } from '../components/ProgramSharing';
 import { LeaderboardSwitch } from '../components/LeaderboardMembers';
+import { SnapshotSheet } from '../components/SnapshotSheet';
 import { NoteAlerts } from '../components/NoteAlerts';
 import { ClientForm } from '../components/ClientForm';
 import { ClientCalendar } from '../components/ClientCalendar';
@@ -22,6 +23,7 @@ export function ClientScreen({ id }: { id: string }) {
   const [choosingProgram, setChoosingProgram] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [snapshotting, setSnapshotting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const sessions = useLiveQuery(() => listSessions(id), [id]);
 
@@ -161,7 +163,13 @@ export function ClientScreen({ id }: { id: string }) {
       </div>
 
       <div className="card">
-        <h2>Calendar</h2>
+        <div className="card-header">
+          <h2>Calendar</h2>
+          <button className="btn" onClick={() => setSnapshotting(true)}>
+            Monthly snapshot
+          </button>
+        </div>
+        {snapshotting && <SnapshotSheet client={client} onClose={() => setSnapshotting(false)} />}
         <ClientCalendar key={client.id} clientId={client.id} sessions={past} onOpen={openSession} />
       </div>
 

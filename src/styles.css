@@ -647,3 +647,13 @@ button.cal-session:active { background: var(--pressed); }
   width: 200px; min-height: 48px; margin-right: 12px; padding: 0 12px; font: inherit; color: inherit;
   background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
 }
+/* The picture is tall: it scrolls inside its frame so Share stays in view. */
+.lb-picture { height: min(56vh, 640px); margin-bottom: 16px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.lb-picture img { display: block; width: 100%; }
+.lb-header { flex-wrap: wrap; gap: 12px; }
+.lb-header .session-sub, .lb-header .btn { white-space: nowrap; }
+
+/* ---- Monthly snapshot ---- */
+.snap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.snap .lb-picture { height: min(68vh, 640px); margin: 0; }
+.snap-empty { margin: 0; padding: 32px 16px; text-align: center; }

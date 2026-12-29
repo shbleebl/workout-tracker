@@ -35,8 +35,8 @@ export function boardName(c: Pick<Client, 'name' | 'nickname'>): string {
 
 const daysOf = (month: string) => monthCells(month).filter((d): d is string => d !== null);
 
-/** % of the month's assigned homework done, or null with too little due. Today only counts once it's ticked. */
-export function consistency(homework: Homework[], month: string, today: string): number | null {
+/** Assigned homework due in the month so far, and how much was done. Today only counts once it's ticked. */
+export function homeworkTally(homework: Homework[], month: string, today: string): { due: number; done: number } {
   let due = 0;
   let done = 0;
   for (const h of homework) {
@@ -49,6 +49,12 @@ export function consistency(homework: Homework[], month: string, today: string):
       if (ticked) done++;
     }
   }
+  return { due, done };
+}
+
+/** % of the month's assigned homework done, or null with too little due. */
+export function consistency(homework: Homework[], month: string, today: string): number | null {
+  const { due, done } = homeworkTally(homework, month, today);
   return due >= MIN_DUE ? Math.round((done / due) * 100) : null;
 }
 
@@ -106,37 +112,56 @@ function score(e: SessionEntry, s: SetLog): [number, number] {
 
 const better = (a: [number, number], b: [number, number]) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
 
+/** One set, with the exercise it belongs to (its type and units say how to read it). */
+export interface BestSet {
+  entry: SessionEntry;
+  set: SetLog;
+}
+export interface PersonalBest {
+  sessionId: string;
+  /** The exercise, ignoring capitals and spaces at the ends. */
+  exercise: string;
+  /** The exercise, plus the band for typed weights: what is compared with what. */
+  key: string;
+  before: BestSet;
+  after: BestSet;
+}
+
 /**
- * How many times in the month they beat their own best in an exercise: at most
- * once per exercise per session. The first time doing an exercise only sets
- * the mark. Bands and other typed weights compare reps with the same one.
+ * Each time in the month they beat an earlier best, oldest first. Only the
+ * session's best set counts. The first time doing an exercise only sets the
+ * mark. Bands and other typed weights compare reps with the same one.
  */
-export function personalBests(sessions: Session[], month: string): number {
-  const best = new Map<string, [number, number]>();
-  let total = 0;
+export function listPersonalBests(sessions: Session[], month: string): PersonalBest[] {
+  const best = new Map<string, BestSet>();
+  const beaten: PersonalBest[] = [];
+  const beats = (a: BestSet, b: BestSet) => better(score(a.entry, a.set), score(b.entry, b.set));
   const finished = sessions.filter((s) => s.finishedAt !== null).sort((a, b) => a.startedAt - b.startedAt);
   for (const s of finished) {
-    const today = new Map<string, [number, number]>();
-    const names = new Map<string, string>();
-    for (const e of s.entries) {
-      const name = e.name.trim().toLowerCase();
-      for (const set of e.sets) {
+    const today = new Map<string, BestSet>();
+    for (const entry of s.entries) {
+      for (const set of entry.sets) {
         if (!set.done) continue;
-        const key = [name, e.type, e.type === 'weight' && e.weightMode === 'label' ? set.weightLabel.trim().toLowerCase() : ''].join('|');
-        const x = score(e, set);
-        names.set(key, name);
-        if (!today.has(key) || better(x, today.get(key)!)) today.set(key, x);
+        const band = entry.type === 'weight' && entry.weightMode === 'label' ? set.weightLabel.trim().toLowerCase() : '';
+        const key = [entry.name.trim().toLowerCase(), entry.type, band].join('|');
+        const x = { entry, set };
+        if (!today.has(key) || beats(x, today.get(key)!)) today.set(key, x);
       }
     }
-    const beaten = new Set<string>();
-    for (const [key, x] of today) {
-      const old = best.get(key);
-      if (old && better(x, old)) beaten.add(names.get(key)!);
-      if (!old || better(x, old)) best.set(key, x);
+    const inMonth = monthOf(dateKey(new Date(s.startedAt))) === month;
+    for (const [key, after] of today) {
+      const before = best.get(key);
+      if (before && !beats(after, before)) continue;
+      if (before && inMonth) beaten.push({ sessionId: s.id, exercise: after.entry.name.trim().toLowerCase(), key, before, after });
+      best.set(key, after);
     }
-    if (monthOf(dateKey(new Date(s.startedAt))) === month) total += beaten.size;
   }
-  return total;
+  return beaten;
+}
+
+/** How many times they beat their own best in the month: at most once per exercise per session. */
+export function personalBests(sessions: Session[], month: string): number {
+  return new Set(listPersonalBests(sessions, month).map((b) => `${b.sessionId}|${b.exercise}`)).size;
 }
 
 export interface Place {

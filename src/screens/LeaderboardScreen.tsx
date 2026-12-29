@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { addDays, dateKey } from '../db/today';
 import { LeaderboardMembers } from '../components/LeaderboardMembers';
+import { ShareLeaderboard } from '../components/ShareLeaderboard';
 import { addMonths, monthCells, monthOf, monthTitle } from '../lib/calendar';
 import { buildLeaderboard, CATEGORIES } from '../lib/leaderboard';
 
@@ -21,6 +22,7 @@ export function LeaderboardScreen() {
   const today = dateKey();
   const [month, setMonth] = useState(monthOf(today));
   const [choosing, setChoosing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const data = useLiveQuery(async () => {
     const [clients, sessions, homework] = await Promise.all([db.clients.toArray(), db.sessions.toArray(), db.homework.toArray()]);
     return { clients, sessions, homework };
@@ -35,7 +37,7 @@ export function LeaderboardScreen() {
 
   return (
     <section>
-      <div className="screen-header">
+      <div className="screen-header lb-header">
         <div>
           <h1>Leaderboard</h1>
           <p className="muted session-sub" aria-live="polite">
@@ -51,6 +53,9 @@ export function LeaderboardScreen() {
           </button>
           <button className="btn" onClick={() => setChoosing(true)}>
             Who’s in ({members})
+          </button>
+          <button className="btn btn-primary" disabled={overall.length === 0} onClick={() => setSharing(true)}>
+            Share picture
           </button>
         </div>
       </div>
@@ -104,6 +109,7 @@ export function LeaderboardScreen() {
           </p>
         </>
       )}
+      {sharing && <ShareLeaderboard board={{ categories, overall }} month={month} finished={!current} onClose={() => setSharing(false)} />}
       {choosing && <LeaderboardMembers onClose={() => setChoosing(false)} />}
     </section>
   );

@@ -615,21 +615,34 @@ button.cal-session:active { background: var(--pressed); }
 .hw-chip { min-width: 84px; padding: 0 12px; }
 
 /* ---- Leaderboard ---- */
-.lb-overall {
-  display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; padding: 16px 20px;
+/* The leader in the main colour, and everyone chasing them beside it. */
+.lb-overall { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.lb-winner {
+  display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 20px 24px;
   background: var(--hot); color: var(--on-hot); box-shadow: var(--lift-hot); border-radius: 22px;
 }
-.lb-label { font-size: 0.9rem; font-weight: 600; }
-.lb-leader { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 1.7rem; overflow-wrap: anywhere; }
+.lb-label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.lb-leader { font-size: 2.4rem; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.lb-points { font-weight: 600; }
+.lb-points strong { font-size: 2.6rem; line-height: 1; letter-spacing: -0.03em; }
 .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .lb-card { margin: 0; padding: 16px 18px; }
 .lb-card h2 { margin: 0; }
 .lb-about { margin: 2px 0 10px; font-size: 0.85rem; }
 .lb-none { margin: 0; }
 .lb-places { list-style: none; margin: 0; padding: 0; }
-.lb-places li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; overflow-wrap: anywhere; }
-.lb-first { font-size: 1.15rem; font-weight: 700; }
-.lb-value { flex: none; font-variant-numeric: tabular-nums; }
+.lb-places li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 7px 0; }
+.lb-place { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--well); font-size: 0.85rem; font-weight: 700; }
+.lb-first .lb-place { background: var(--hot); color: var(--on-hot); }
+.lb-name { overflow-wrap: anywhere; }
+.lb-first .lb-name, .lb-first .lb-value { font-size: 1.1rem; font-weight: 700; }
+.lb-value { font-variant-numeric: tabular-nums; }
+.lb-places .bar { grid-column: 2 / -1; height: 8px; margin: 0; }
+.lb-places .bar-fill { display: block; border-radius: inherit; }
+.lb-note { margin: 16px 0 0; }
+/* No results yet: sits back so the results stand out. */
+.lb-empty { background: var(--well); box-shadow: none; }
+.lb-empty .lb-about { margin-bottom: 4px; }
 .lb-members { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .lb-member { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
 .lb-member .pick-row { flex: 1; min-width: 0; }

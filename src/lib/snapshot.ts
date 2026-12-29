@@ -4,7 +4,7 @@ import { addMonths, monthCells, monthOf, monthTitle, sessionsByDay } from './cal
 import { formatDuration, formatNumber } from './format';
 import { dayMark } from './homeworkDays';
 import { CATEGORIES, consistency, homeworkTally, listPersonalBests, streakWeeks, type BestSet, type Leaderboard } from './leaderboard';
-import { background, box, C, COL, fit, GAP, makePicture, PAD, setFont, text, WIDTH, wrap, type Ctx } from './picture';
+import { background, box, C, card, COL, fit, GAP, makePicture, PAD, setFont, text, WIDTH, wrap, type Ctx } from './picture';
 
 /**
  * One client's own month as a picture to send them. It leaves out anything
@@ -115,7 +115,7 @@ const MAX_BESTS = 8;
 const INNER = WIDTH - PAD * 2;
 
 function layout(ctx: Ctx, s: Snapshot, o: SnapshotOptions) {
-  setFont(ctx, 32);
+  setFont(ctx, 32, 600);
   const message = o.message.trim() ? wrap(ctx, o.message, INNER - 64) : [];
   const places = o.showPlaces ? s.places : [];
   const numberRows = Math.ceil(s.numbers.length / 2);
@@ -145,8 +145,8 @@ export function drawSnapshot(ctx: Ctx, s: Snapshot, o: SnapshotOptions) {
   let y = PAD + 130;
 
   if (heights.message) {
-    box(ctx, PAD, y, INNER, heights.message, C.gold, C.goldBorder);
-    message.forEach((line, i) => text(ctx, line, PAD + 32, y + 60 + i * 44, 32));
+    card(ctx, PAD, y, INNER, heights.message, 'hot');
+    message.forEach((line, i) => text(ctx, line, PAD + 32, y + 60 + i * 44, 32, 600, C['on-hot']));
     y += heights.message + GAP;
   }
 
@@ -154,22 +154,22 @@ export function drawSnapshot(ctx: Ctx, s: Snapshot, o: SnapshotOptions) {
     const alone = i === s.numbers.length - 1 && i % 2 === 0; // an odd one out fills the row
     const x = PAD + (i % 2) * (COL + GAP);
     const top = y + Math.floor(i / 2) * (NUMBER_H + GAP);
-    box(ctx, x, top, alone ? INNER : COL, NUMBER_H, C.card, C.border);
+    card(ctx, x, top, alone ? INNER : COL, NUMBER_H);
     text(ctx, n.label, x + 28, top + 44, 26, 400, C.muted);
     text(ctx, n.value, x + 28, top + 100, 54, 700);
-    if (n.detail) text(ctx, n.detail, x + 28, top + 136, 25, n.detail.startsWith('up ') ? 600 : 400, n.detail.startsWith('up ') ? C.greenText : C.muted);
+    if (n.detail) text(ctx, n.detail, x + 28, top + 136, 25, n.detail.startsWith('up ') ? 600 : 400, n.detail.startsWith('up ') ? C['cool-text'] : C.muted);
   });
   if (heights.numbers) y += heights.numbers + GAP;
 
-  box(ctx, PAD, y, INNER, heights.calendar, C.card, C.border);
+  card(ctx, PAD, y, INNER, heights.calendar);
   const cellW = (INNER - 48) / 7;
   ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach((d, i) => text(ctx, d, PAD + 24 + cellW * (i + 0.5), y + 42, 24, 600, C.muted, 'center'));
   s.days.forEach((d, i) => {
     if (!d) return;
     const x = PAD + 24 + (i % 7) * cellW;
     const top = y + 60 + Math.floor(i / 7) * CELL;
-    if (d.trained) box(ctx, x + 4, top + 4, cellW - 8, CELL - 8, C.green, C.greenBorder, 14);
-    text(ctx, String(Number(d.day.slice(8))), x + cellW / 2, top + 38, 28, d.trained ? 700 : 400, d.trained ? C.greenText : C.text, 'center');
+    if (d.trained) box(ctx, x + 4, top + 4, cellW - 8, CELL - 8, C['cool-soft'], C['cool-2'], 14);
+    text(ctx, String(Number(d.day.slice(8))), x + cellW / 2, top + 38, 28, d.trained ? 700 : 400, d.trained ? C['cool-text'] : C.text, 'center');
     if (d.homework) dot(ctx, x + cellW / 2, top + 54, d.homework);
   });
   const legend = y + heights.calendar - 26;
@@ -179,7 +179,7 @@ export function drawSnapshot(ctx: Ctx, s: Snapshot, o: SnapshotOptions) {
     lx += ctx.measureText(value).width + 36;
   };
   if (s.days.some((d) => d?.trained)) {
-    box(ctx, lx, legend - 20, 24, 24, C.green, C.greenBorder, 6);
+    box(ctx, lx, legend - 20, 24, 24, C['cool-soft'], C['cool-2'], 6);
     lx += 34;
     label('Session');
   }
@@ -192,7 +192,7 @@ export function drawSnapshot(ctx: Ctx, s: Snapshot, o: SnapshotOptions) {
   y += heights.calendar + GAP;
 
   if (heights.bests) {
-    box(ctx, PAD, y, INNER, heights.bests, C.card, C.border);
+    card(ctx, PAD, y, INNER, heights.bests);
     text(ctx, 'Personal bests', PAD + 28, y + 52, 34, 700);
     s.bests.slice(0, MAX_BESTS).forEach((b, i) => {
       const line = y + 104 + i * LINE;
@@ -207,19 +207,19 @@ export function drawSnapshot(ctx: Ctx, s: Snapshot, o: SnapshotOptions) {
   }
 
   if (heights.places) {
-    box(ctx, PAD, y, INNER, heights.places, C.gold, C.goldBorder);
-    text(ctx, '🏆 Leaderboard', PAD + 28, y + 52, 34, 700);
-    places.forEach((p, i) => text(ctx, p, PAD + 28 + (i % 2) * (COL + GAP), y + 104 + Math.floor(i / 2) * LINE, 28));
+    card(ctx, PAD, y, INNER, heights.places, 'hot');
+    text(ctx, '🏆 Leaderboard', PAD + 28, y + 52, 34, 700, C['on-hot']);
+    places.forEach((p, i) => text(ctx, p, PAD + 28 + (i % 2) * (COL + GAP), y + 104 + Math.floor(i / 2) * LINE, 28, 600, C['on-hot']));
   }
 }
 
 /** Filled = all of the day's homework, half filled = some. Matches the calendar in the app. */
 function dot(ctx: Ctx, cx: number, cy: number, mark: 'all' | 'some') {
-  box(ctx, cx - 7, cy - 7, 14, 14, mark === 'all' ? C.blue : C.card, C.blue, 7);
+  box(ctx, cx - 7, cy - 7, 14, 14, mark === 'all' ? C.line : '#ffffff', C.line, 7);
   if (mark === 'all') return;
   ctx.beginPath();
   ctx.roundRect(cx - 7, cy - 7, 7, 14, [7, 0, 0, 7]);
-  ctx.fillStyle = C.blue;
+  ctx.fillStyle = C.line;
   ctx.fill();
 }
 

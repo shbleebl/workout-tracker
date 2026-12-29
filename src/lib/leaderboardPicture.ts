@@ -1,27 +1,29 @@
 import { monthTitle } from './calendar';
-import { background, box, C, COL, fit, GAP, makePicture, PAD, setFont, text, WIDTH, type Ctx } from './picture';
+import { background, bar, C, card, COL, fit, GAP, makePicture, PAD, setFont, text, WIDTH, type Ctx } from './picture';
 import { CATEGORIES, type Leaderboard, type Place } from './leaderboard';
 
 /**
- * Draws a month's leaderboard as a picture to send to clients. Always in light
- * colours, whatever the app is set to. Only board names appear, and only the
+ * Draws a month's leaderboard as a picture to send to clients. In the chosen
+ * colour scheme, always light. Only board names appear, and only the
  * top places: nobody is shown coming last.
  */
 
 const LINE = 46;
+/** A place in a category: its line and a bar under it. */
+const PLACE = 66;
 /** Most names shown per card; ties can make a longer list. */
 const MAX_NAMES = 5;
 
 /** "1. Alex S.        12 sessions", with the name cut short if needed. */
-function placeLine(ctx: Ctx, p: Place, value: string, x: number, y: number, w: number) {
+function placeLine(ctx: Ctx, p: Place, value: string, x: number, y: number, w: number, color = C.text) {
   const weight = p.place === 1 ? 700 : 400;
   const size = p.place === 1 ? 32 : 28;
-  text(ctx, value, x + w, y, size, weight, C.text, 'right');
+  text(ctx, value, x + w, y, size, weight, color, 'right');
   const room = w - ctx.measureText(value).width - 20;
-  text(ctx, fit(ctx, `${p.place}. ${p.name}`, room), x, y, size, weight);
+  text(ctx, fit(ctx, `${p.place}. ${p.name}`, room), x, y, size, weight, color);
 }
 
-const cardHeight = (places: Place[]) => 122 + Math.min(places.length, MAX_NAMES) * LINE + (places.length > MAX_NAMES ? LINE : 0);
+const cardHeight = (places: Place[]) => 120 + Math.min(places.length, MAX_NAMES) * PLACE + (places.length > MAX_NAMES ? LINE : 0);
 
 function layout(board: Leaderboard) {
   const cards = CATEGORIES.map((c) => ({ ...c, places: board.categories[c.id] })).filter((c) => c.places.length > 0);
@@ -45,13 +47,14 @@ export function drawLeaderboard(ctx: Ctx, board: Leaderboard, month: string, fin
 
   let y = PAD + 130;
   const inner = WIDTH - PAD * 2 - 64;
-  box(ctx, PAD, y, WIDTH - PAD * 2, overallHeight, C.gold, C.goldBorder);
-  text(ctx, finished ? '🏆 Overall winner' : '🏆 Overall leader', PAD + 32, y + 54, 28, 600);
+  card(ctx, PAD, y, WIDTH - PAD * 2, overallHeight, 'hot');
+  const onHot = C['on-hot'];
+  text(ctx, finished ? '🏆 Overall winner' : '🏆 Overall leader', PAD + 32, y + 54, 28, 600, onHot);
   const points = `${winners[0].value} points`;
-  text(ctx, points, PAD + 32 + inner, y + 118, 52, 700, C.text, 'right');
+  text(ctx, points, PAD + 32 + inner, y + 118, 52, 700, onHot, 'right');
   const room = inner - ctx.measureText(points).width - 24;
-  text(ctx, fit(ctx, winners.map((p) => p.name).join(' & '), room), PAD + 32, y + 118, 52, 700);
-  runnersUp.forEach((p, i) => placeLine(ctx, p, `${p.value} point${p.value === 1 ? '' : 's'}`, PAD + 32, y + 176 + i * LINE, inner));
+  text(ctx, fit(ctx, winners.map((p) => p.name).join(' & '), room), PAD + 32, y + 118, 52, 700, onHot);
+  runnersUp.forEach((p, i) => placeLine(ctx, p, `${p.value} point${p.value === 1 ? '' : 's'}`, PAD + 32, y + 176 + i * LINE, inner, onHot));
   y += overallHeight;
 
   for (const row of rows) {
@@ -60,13 +63,16 @@ export function drawLeaderboard(ctx: Ctx, board: Leaderboard, month: string, fin
     row.forEach((c, i) => {
       const w = row.length === 1 ? WIDTH - PAD * 2 : COL; // an odd one out fills the row
       const x = PAD + i * (COL + GAP);
-      box(ctx, x, y, w, h, C.card, C.border);
+      card(ctx, x, y, w, h);
       text(ctx, c.title, x + 28, y + 50, 34, 700);
       setFont(ctx, 23);
       text(ctx, fit(ctx, c.about, w - 56), x + 28, y + 82, 23, 400, C.muted);
-      c.places.slice(0, MAX_NAMES).forEach((p, n) => placeLine(ctx, p, c.format(p.value), x + 28, y + 134 + n * LINE, w - 56));
+      c.places.slice(0, MAX_NAMES).forEach((p, n) => {
+        placeLine(ctx, p, c.format(p.value), x + 28, y + 134 + n * PLACE, w - 56);
+        bar(ctx, x + 28, y + 148 + n * PLACE, w - 56, p.value / c.places[0].value);
+      });
       const more = c.places.length - MAX_NAMES;
-      if (more > 0) text(ctx, `and ${more} more`, x + 28, y + 134 + MAX_NAMES * LINE, 26, 400, C.muted);
+      if (more > 0) text(ctx, `and ${more} more`, x + 28, y + 134 + MAX_NAMES * PLACE, 26, 400, C.muted);
     });
     y += h;
   }

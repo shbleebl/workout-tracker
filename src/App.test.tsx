@@ -902,5 +902,5 @@ it('puts a client on the leaderboard with a nickname', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Who’s in (1)' }));
   fireEvent.change(await screen.findByLabelText('Nickname for Alex Sample'), { target: { value: 'Tiger' } });
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Most sessions' })).toHaveTextContent('1. Tiger1 session'));
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Most sessions' })).toHaveTextContent('1Tiger1 session'));
 });

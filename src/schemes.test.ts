@@ -1,14 +1,5 @@
-import css from './schemes.css?raw';
+import { schemeColours } from './lib/schemeColours';
 import { SCHEMES, statusBarColor } from './lib/theme';
-
-/** The colours in one scheme's light or dark set. */
-function colours(id: string, dark: boolean) {
-  const selector = `[data-scheme='${id}']${dark ? "[data-theme='dark']" : ''} {`;
-  const start = css.indexOf(selector);
-  expect(start).toBeGreaterThan(-1);
-  const body = css.slice(start + selector.length, css.indexOf('}', start));
-  return Object.fromEntries([...body.matchAll(/--([\w-]+): ([^;]+);/g)].map((m) => [m[1], m[2]]));
-}
 
 function brightness(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
@@ -19,15 +10,16 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const all = SCHEMES.flatMap((s) => [false, true].map((dark) => ({ id: s.id, mode: dark ? 'dark' : 'light', dark })));
+const all = SCHEMES.flatMap((s) => (['light', 'dark'] as const).map((mode) => ({ id: s.id, mode })));
 
-it.each(all)('$id $mode has every colour, and its words are easy to read', ({ id, dark }) => {
-  const c = colours(id, dark);
-  expect(Object.keys(c).sort()).toEqual(Object.keys(colours('voltage', false)).sort());
-  expect(statusBarColor(id, dark ? 'dark' : 'light')).toBe(c['bg-1']);
+it.each(all)('$id $mode has every colour, and its words are easy to read', ({ id, mode }) => {
+  const c = schemeColours(id, mode);
+  expect(c).toHaveProperty('bg-1');
+  expect(Object.keys(c).sort()).toEqual(Object.keys(schemeColours('voltage', 'light')).sort());
+  expect(statusBarColor(id, mode)).toBe(c['bg-1']);
 
   // 4.5 is the usual minimum for small words (WCAG AA), at every point of each fade
-  const danger = dark ? '#ffc2cd' : '#a30f38';
+  const danger = mode === 'dark' ? '#ffc2cd' : '#a30f38';
   const pairs: [string, string[]][] = [
     ['text', ['bg-1', 'bg-2', 'bg-3', 'card-1', 'card-2', 'card-3', 'key-1', 'key-2', 'cool-soft']],
     ['muted', ['bg-1', 'bg-2', 'bg-3', 'card-1', 'card-2', 'card-3', 'key-1', 'key-2']],

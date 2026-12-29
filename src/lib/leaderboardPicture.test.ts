@@ -12,6 +12,7 @@ function draw(board: Leaderboard, finished = true) {
     fillText: (t: string) => words.push(t),
     measureText: (t: string) => ({ width: [...t].length * 10 }),
     fillRect: nothing, beginPath: nothing, roundRect: nothing, fill: nothing, stroke: nothing,
+    createLinearGradient: () => ({ addColorStop: nothing }), shadowColor: '', shadowBlur: 0, shadowOffsetY: 0,
     font: '', fillStyle: '', strokeStyle: '', lineWidth: 0, textAlign: 'left', textBaseline: 'alphabetic',
   };
   drawLeaderboard(ctx as unknown as Parameters<typeof drawLeaderboard>[0], board, '2026-12', finished);

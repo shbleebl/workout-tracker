@@ -24,6 +24,7 @@ function draw(s: Snapshot, options = { message: '', showPlaces: false }) {
     fillText: (t: string) => words.push(t),
     measureText: (t: string) => ({ width: [...t].length * 10 }),
     fillRect: nothing, beginPath: nothing, roundRect: nothing, fill: nothing, stroke: nothing,
+    createLinearGradient: () => ({ addColorStop: nothing }), shadowColor: '', shadowBlur: 0, shadowOffsetY: 0,
     font: '', fillStyle: '', strokeStyle: '', lineWidth: 0, textAlign: 'left', textBaseline: 'alphabetic',
   } as unknown as Ctx;
   drawSnapshot(ctx, s, options);

@@ -13,13 +13,13 @@ export type CategoryId = 'consistent' | 'sessions' | 'homework' | 'food' | 'best
 const count = (one: string, many = `${one}s`) => (n: number) => `${n} ${n === 1 ? one : many}`;
 
 export const CATEGORIES: { id: CategoryId; title: string; about: string; format: (n: number) => string }[] = [
-  { id: 'consistent', title: 'Most consistent', about: 'Homework done, out of what was due', format: (n) => `${n}%` },
+  { id: 'consistent', title: 'Most consistent', about: 'Share of homework done', format: (n) => `${n}%` },
   { id: 'sessions', title: 'Most sessions', about: 'Sessions finished', format: count('session') },
-  { id: 'homework', title: 'Homework hero', about: 'Exercise and cardio done on their own', format: (n) => `${n} done` },
+  { id: 'homework', title: 'Homework hero', about: 'Exercise and cardio done', format: (n) => `${n} done` },
   { id: 'food', title: 'Food tracker', about: 'Days food was tracked', format: count('day') },
   { id: 'bests', title: 'Personal bests', about: 'Times they beat their own best', format: count('best') },
-  { id: 'streak', title: 'Longest streak', about: 'Weeks in a row with all homework done', format: count('week') },
-  { id: 'improved', title: 'Most improved', about: 'Homework done, up from last month', format: (n) => `+${n}%` },
+  { id: 'streak', title: 'Longest streak', about: 'Full homework weeks in a row', format: count('week') },
+  { id: 'improved', title: 'Most improved', about: 'Homework up on last month', format: (n) => `+${n}%` },
 ];
 
 /** Below this many due in a month, a percentage says too little to compete on. */

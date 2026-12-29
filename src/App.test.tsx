@@ -498,6 +498,7 @@ it('makes a saved group, puts it on Today, and changes who is in for the day', a
   for (const n of ['Avery Sample', 'Blake Sample', 'Cameron Sample', 'Devon Sample']) fireEvent.click(await within(d).findByRole('checkbox', { name: new RegExp(n) }));
   expect(within(d).getByText('4 selected')).toBeInTheDocument();
   fireEvent.click(within(d).getByRole('button', { name: 'Save and add' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
   // On the Today list as one row
   expect(await screen.findByText('4 people · Avery Sample, Blake Sample, Cameron Sample +1')).toBeInTheDocument();
@@ -522,6 +523,8 @@ it('makes a saved group, puts it on Today, and changes who is in for the day', a
   fireEvent.click(await screen.findByRole('button', { name: '+ Add group' }));
   d = await screen.findByRole('dialog', { name: 'Add group' });
   fireEvent.click(await within(d).findByRole('button', { name: 'Add Weekend group to Tomorrow' }));
+  // The window lists the same people, so wait for it to close before looking at the list
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await screen.findByText('4 people · Avery Sample, Blake Sample, Cameron Sample +1')).toBeInTheDocument();
 });
 

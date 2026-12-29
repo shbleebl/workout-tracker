@@ -19,6 +19,7 @@ import {
   updateSessionSuperset,
   removeSupersetFromSession,
   roundsOf,
+  setEntryNotes,
 } from './sessions';
 import { listProgramItems } from './programs';
 import { countOpenTodos, listOpenTodos, setTodoDone } from './todos';
@@ -228,4 +229,23 @@ it('adds a to-do typed on the To Do tab', async () => {
   await expect(addTodo('   ')).rejects.toThrow();
   const t = await addTodo('  Call the gym about the cable machine ');
   expect(t).toMatchObject({ text: 'Call the gym about the cable machine', clientId: null, sessionId: null, done: 0 });
+});
+
+it('exercise notes edited in a session are kept in the program for next time', async () => {
+  const p = await createProgram('c1', 'Day A');
+  await addExercise(p.id, ex('Leg press', { notes: 'Seat 4' }));
+  await addExercise(p.id, ex('Row', { notes: 'Seat 2' }));
+  const first = await startSession('c1', p.id);
+  await setEntryNotes(first.id, 0, ' Seat 6 ');
+  await finishSession(first.id);
+  expect((await listExercises(p.id)).map((e) => e.notes)).toEqual(['Seat 6', 'Seat 2']);
+
+  const second = await startSession('c1', p.id);
+  expect(second.entries.map((e) => e.notes)).toEqual(['Seat 6', 'Seat 2']);
+
+  // Correcting a finished session leaves the program (and the new session) alone
+  await setEntryNotes(first.id, 0, 'Seat 5');
+  expect((await db.sessions.get(first.id))?.entries[0].notes).toBe('Seat 5');
+  expect((await listExercises(p.id))[0].notes).toBe('Seat 6');
+  expect((await db.sessions.get(second.id))?.entries[0].notes).toBe('Seat 6');
 });

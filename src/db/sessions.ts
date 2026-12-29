@@ -165,6 +165,24 @@ export function removeRound(sessionId: string, groupId: string) {
   });
 }
 
+/**
+ * Changes an exercise's notes (e.g. seat height). While the session is in
+ * progress the program's exercise is updated too, so the notes are there next
+ * time. Editing a finished session leaves the program alone: its notes may be newer.
+ */
+export async function setEntryNotes(sessionId: string, entryIndex: number, notes: string): Promise<void> {
+  await db.transaction('rw', db.sessions, db.exercises, async () => {
+    const s = await db.sessions.get(sessionId);
+    const entry = s?.entries[entryIndex];
+    if (!s || !entry) return;
+    const now = Date.now();
+    entry.notes = notes.trim();
+    s.updatedAt = now;
+    await db.sessions.put(s);
+    if (s.finishedAt === null) await db.exercises.update(entry.exerciseId, { notes: entry.notes, updatedAt: now });
+  });
+}
+
 export function setSessionNotes(sessionId: string, notes: string) {
   return modify(sessionId, (s) => {
     s.notes = notes;

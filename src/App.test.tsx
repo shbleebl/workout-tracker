@@ -666,3 +666,36 @@ it('deletes an archived client for good after a confirm', async () => {
   expect((await db.clients.toArray()).map((x) => x.name)).toEqual(['Blair Sample']);
   expect(await db.programs.count()).toBe(0);
 });
+
+it('edits exercise notes during a session, for regular and superset exercises', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, addSuperset, defaultExercise } = await import('./db/programs');
+  const { startSession } = await import('./db/sessions');
+  const c = await addClient({ name: 'Alex Sample' });
+  const p = await createProgram(c.id, 'Day A');
+  await addExercise(p.id, { ...defaultExercise, name: 'Leg press', notes: 'Seat 4' });
+  const sup = await addSuperset(p.id);
+  await addExercise(p.id, { ...defaultExercise, name: 'Row', groupId: sup.id });
+  const s = await startSession(c.id, p.id);
+  window.location.hash = `#/clients/${c.id}/sessions/${s.id}`;
+  render(<App />);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Leg press notes' }));
+  let d = await screen.findByRole('dialog', { name: 'Leg press notes' });
+  expect(within(d).getByLabelText('Notes')).toHaveValue('Seat 4');
+  fireEvent.change(within(d).getByLabelText('Notes'), { target: { value: 'Seat 6, arms 2' } });
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Seat 6, arms 2')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  // No notes yet: "+ Notes" adds some
+  const row = screen.getByRole('button', { name: 'Edit Row notes' });
+  expect(row).toHaveTextContent('Row: + Notes');
+  fireEvent.click(row);
+  d = await screen.findByRole('dialog', { name: 'Row notes' });
+  fireEvent.change(within(d).getByLabelText('Notes'), { target: { value: 'Seat 3' } });
+  fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Row: Seat 3')).toBeInTheDocument();
+  const saved = await db.exercises.toArray();
+  expect(Object.fromEntries(saved.map((e) => [e.name, e.notes]))).toEqual({ 'Leg press': 'Seat 6, arms 2', Row: 'Seat 3' });
+});

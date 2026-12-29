@@ -529,3 +529,10 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .share-message { color: var(--success-text); font-weight: 600; }
 .import-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; }
 .import-done { color: var(--success-text); font-weight: 600; align-self: center; }
+
+/* ---- Editing an exercise's notes during a session ---- */
+.notes-btn {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; max-width: 100%; padding: 0; border: 0;
+  background: none; text-align: left; cursor: pointer;
+}
+.notes-edit { flex: none; color: var(--primary); font-size: 0.9rem; font-weight: 600; }

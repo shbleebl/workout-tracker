@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { Session, SessionEntry, SetLog } from '../db/db';
 import { exerciseHistory, formatHistoryDate } from '../lib/history';
 import { getClient } from '../db/clients';
+import { ExerciseNotesSheet } from '../components/ExerciseNotesSheet';
 import {
   addExerciseToSession,
   addExerciseToSessionSuperset,
@@ -19,6 +20,7 @@ import {
   progress,
   removeRound,
   removeSet,
+  setEntryNotes,
   setSessionNotes,
   setSessionTodoText,
   updateSet,
@@ -151,7 +153,19 @@ function History({ entry, sessions, before, label }: { entry: SessionEntry; sess
   );
 }
 
-function ExerciseHeader({ entry, num }: { entry: SessionEntry; num: number }) {
+/** An exercise's notes; tap to edit. Shows "+ Notes" when there are none. */
+function NotesButton({ entry, showName, onClick }: { entry: SessionEntry; showName?: boolean; onClick: () => void }) {
+  return (
+    <button className="notes-btn" aria-label={`Edit ${entry.name} notes`} onClick={onClick}>
+      {(showName || entry.notes) && (
+        <span className="exercise-notes">{showName ? `${entry.name}: ${entry.notes}` : entry.notes}</span>
+      )}
+      <span className="notes-edit">{entry.notes ? 'Edit' : '+ Notes'}</span>
+    </button>
+  );
+}
+
+function ExerciseHeader({ entry, num, onEditNotes }: { entry: SessionEntry; num: number; onEditNotes: () => void }) {
   return (
     <div className="session-ex-header">
       <span className="list-title">
@@ -161,7 +175,7 @@ function ExerciseHeader({ entry, num }: { entry: SessionEntry; num: number }) {
         {typeLabels[entry.type]}
         {!entry.groupId && entry.restSeconds > 0 ? ` · rest ${formatDuration(entry.restSeconds)}` : ''}
       </span>
-      {entry.notes && <span className="exercise-notes">{entry.notes}</span>}
+      <NotesButton entry={entry} onClick={onEditNotes} />
     </div>
   );
 }
@@ -190,6 +204,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
     | { kind: 'addToSuperset' | 'editSuperset' | 'removeSuperset'; groupId: string }
     | null
   >(null);
+  const [notesFor, setNotesFor] = useState<number | null>(null); // entry whose notes are being edited
   const [notes, setNotes] = useState<string | null>(null);
   const [todoText, setTodoText] = useState<string | null>(null);
   useWakeLock(!group && !!session && session.finishedAt === null);
@@ -334,7 +349,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
           return (
             <div key={`e${i}`} className="card session-card">
               <div className="session-card-top">
-                <ExerciseHeader entry={entry} num={num} />
+                <ExerciseHeader entry={entry} num={num} onEditNotes={() => setNotesFor(i)} />
                 <History entry={entry} sessions={allSessions} before={session.startedAt} />
               </div>
               {entry.sets.map((set, si) => (
@@ -375,13 +390,9 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
                 {rounds} round{rounds === 1 ? '' : 's'}
                 {rest > 0 ? ` · rest ${formatDuration(rest)} after each round` : ''}
               </span>
-              {members
-                .filter((m) => m.entry.notes)
-                .map((m) => (
-                  <span key={m.i} className="exercise-notes">
-                    {m.entry.name}: {m.entry.notes}
-                  </span>
-                ))}
+              {members.map((m) => (
+                <NotesButton key={m.i} entry={m.entry} showName onClick={() => setNotesFor(m.i)} />
+              ))}
             </div>
             {members.length > 0 && (
               <div className="history-group">
@@ -481,6 +492,18 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
 
       {!group && <RestBar sessionId={sessionId} suggested={restSuggestion} />}
 
+      {notesFor !== null && session.entries[notesFor] && (
+        <ExerciseNotesSheet
+          name={session.entries[notesFor].name}
+          initial={session.entries[notesFor].notes}
+          savesToProgram={!finished}
+          onCancel={() => setNotesFor(null)}
+          onSave={async (text) => {
+            await setEntryNotes(sessionId, notesFor, text);
+            setNotesFor(null);
+          }}
+        />
+      )}
       {dialog === 'add' && (
         <ExerciseForm
           title="Add exercise to session"

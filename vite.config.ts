@@ -12,6 +12,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt',
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2}'] }, // keep the lettering offline too
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Workout Tracker',
@@ -19,8 +20,8 @@ export default defineConfig({
         description: 'Client workout log for a personal trainer',
         display: 'standalone',
         orientation: 'landscape',
-        background_color: '#f4f5f7',
-        theme_color: '#1f6feb',
+        background_color: '#15181b',
+        theme_color: '#15181b',
         start_url: base,
         scope: base,
         icons: [
@@ -33,6 +34,7 @@ export default defineConfig({
   ],
   test: {
     environment: 'jsdom',
+    css: { include: /schemes/ }, // schemes.test.ts reads the real colours
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
   },

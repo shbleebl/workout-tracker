@@ -32,10 +32,12 @@ import { defaultExercise, defaultSuperset, exerciseNamesForClient, weightLabelsF
 import { SupersetForm } from '../components/SupersetForm';
 import { ExerciseForm, NEW_SUPERSET } from '../components/ExerciseForm';
 import { RestBar } from '../components/RestBar';
+import { Segments } from '../components/Segments';
 import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { Stepper } from '../components/Stepper';
 import { formatDuration, parseDuration, typeLabels } from '../lib/format';
 import { navigate, sessionBack } from '../lib/route';
+import { nextSet } from '../lib/nextSet';
 import { useWakeLock } from '../lib/wakeLock';
 
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -108,6 +110,7 @@ function SetRow({
   name,
   entry,
   set,
+  next,
   onChange,
   onDone,
 }: {
@@ -115,11 +118,13 @@ function SetRow({
   name: string;
   entry: SessionEntry;
   set: SetLog;
+  /** The one to do next, pointed out on screen. */
+  next: boolean;
   onChange: (p: Partial<SetLog>) => void;
   onDone: () => void;
 }) {
   return (
-    <div className={`set-row ${set.done ? 'set-done' : ''}`}>
+    <div className={`set-row ${set.done ? 'set-done' : ''} ${next ? 'set-next' : ''}`} aria-current={next ? 'step' : undefined}>
       <span className="set-tag">{tag}</span>
       <div className="set-fields">
         <SetFields entry={entry} set={set} name={name} onChange={onChange} />
@@ -264,6 +269,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
 
   const { done, total } = progress(session);
   const finished = session.finishedAt !== null;
+  const upNext = finished ? null : nextSet(session.entries);
 
   async function finish() {
     // Save anything typed in the last half second before finishing.
@@ -347,6 +353,8 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
         </div>
       </div>
 
+      <Segments filled={done} total={total} />
+
       {!finished && <NoteAlerts sessions={allSessions} />}
       {!finished && <SinceLastTime session={session} sessions={allSessions} />}
 
@@ -370,6 +378,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
                   name={`${entry.name} set ${si + 1}`}
                   entry={entry}
                   set={set}
+                  next={upNext?.entry === i && upNext.set === si}
                   onChange={(p) => void updateSet(sessionId, i, si, p)}
                   onDone={() => toggleDone(i, si)}
                 />
@@ -430,6 +439,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
                       name={`${entry.name} round ${r + 1}`}
                       entry={entry}
                       set={entry.sets[r]}
+                      next={upNext?.entry === i && upNext.set === r}
                       onChange={(p) => void updateSet(sessionId, i, r, p)}
                       onDone={() => toggleDone(i, r)}
                     />

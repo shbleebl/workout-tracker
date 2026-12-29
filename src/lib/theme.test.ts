@@ -1,4 +1,4 @@
-import { effectiveTheme, getTheme, setTheme } from './theme';
+import { effectiveTheme, getScheme, getTheme, setScheme, setTheme } from './theme';
 
 function fakeIpadDark(dark: boolean) {
   window.matchMedia = ((q: string) => ({ matches: dark && q.includes('dark'), addEventListener() {}, removeEventListener() {} })) as never;
@@ -25,4 +25,14 @@ it('Match iPad follows the iPad setting', () => {
   expect(document.documentElement.dataset.theme).toBe('dark');
   fakeIpadDark(false);
   expect(effectiveTheme()).toBe('light');
+});
+
+it('remembers the colour scheme, and falls back when it is unknown', () => {
+  localStorage.clear();
+  expect(getScheme()).toBe('voltage');
+  setScheme('dusk');
+  expect(getScheme()).toBe('dusk');
+  expect(document.documentElement.dataset.scheme).toBe('dusk');
+  localStorage.setItem('scheme', 'no longer here');
+  expect(getScheme()).toBe('voltage');
 });

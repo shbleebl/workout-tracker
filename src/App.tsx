@@ -9,6 +9,7 @@ import { SessionScreen } from './screens/SessionScreen';
 import { GroupSessionScreen } from './screens/GroupSessionScreen';
 import { LeaderboardScreen } from './screens/LeaderboardScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { NavIcon, type NavIconName } from './components/NavIcon';
 import { UpdateBanner } from './components/UpdateBanner';
 import { navigate, useRoute, type Route } from './lib/route';
 
@@ -59,6 +60,7 @@ export function App() {
               aria-current={active ? 'page' : undefined}
               onClick={() => navigate(t.route)}
             >
+              <NavIcon name={t.route.name as NavIconName} />
               {t.label}
               {t.route.name === 'todo' && openTodos > 0 && (
                 <span className="badge" aria-label={`${openTodos} to do`}>

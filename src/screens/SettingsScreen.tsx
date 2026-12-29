@@ -1,6 +1,6 @@
 import { StorageMeter } from '../components/StorageMeter';
 import { BackupCard } from '../components/BackupCard';
-import { useTheme, type Theme } from '../lib/theme';
+import { SCHEMES, useScheme, useTheme, type Theme } from '../lib/theme';
 
 const themes: { value: Theme; label: string }[] = [
   { value: 'light', label: 'Light' },
@@ -10,11 +10,24 @@ const themes: { value: Theme; label: string }[] = [
 
 export function SettingsScreen() {
   const [theme, setTheme] = useTheme();
+  const [scheme, setScheme] = useScheme();
   return (
     <section>
       <h1>Settings</h1>
       <div className="card">
         <h2>Appearance</h2>
+        <div className="schemes" role="radiogroup" aria-label="Colours">
+          {SCHEMES.map((s) => (
+            <button key={s.id} type="button" role="radio" aria-checked={scheme === s.id} className="scheme" onClick={() => setScheme(s.id)}>
+              {/* data-scheme gives this sample its own scheme's colours */}
+              <span className="scheme-look" data-scheme={s.id} aria-hidden="true">
+                <span />
+                <span />
+              </span>
+              {s.name}
+            </button>
+          ))}
+        </div>
         <div className="segmented" role="radiogroup" aria-label="Appearance">
           {themes.map((t) => (
             <button

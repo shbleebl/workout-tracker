@@ -1,0 +1,94 @@
+/*
+ * The four colour schemes, each in light and dark (chosen in Settings, stored on this iPad).
+ * These are only the raw colours; styles.css builds the ombre cards, buttons and shadows from
+ * them. schemes.test.ts checks every scheme has every colour and that words stay readable.
+ *
+ * bg, card, key: the page, a card and a plain button, each fading from the first to the last.
+ * hot: the main button and anything picked. cool: done, and breaks. line: outlines and dots.
+ */
+
+/* ---- Voltage ---- */
+:root,
+[data-scheme='voltage'] {
+  --bg-1: #dde4e8; --bg-2: #f1f4f3; --bg-3: #e6f3c8;
+  --card-1: #ffffff; --card-2: #f4f7f5; --card-3: #dbe3e2;
+  --key-1: #ffffff; --key-2: #dde4e6;
+  --hot-1: #eaff5c; --hot-2: #9be800; --on-hot: #172000; --glow: rgba(170, 240, 0, 0.38); --tint: rgba(170, 240, 0, 0.18);
+  --cool-1: #a8f4ff; --cool-2: #35c3e8; --on-cool: #04252e; --cool-text: #0a5266; --cool-soft: #d3f1f8;
+  --text: #14191c; --muted: #48535a; --link: #14191c; --line: #6a9f00;
+  --well: rgba(40, 60, 70, 0.12); --edge: #ffffff; --border: rgba(40, 60, 70, 0.22); --shade: rgba(40, 60, 70, 0.2);
+}
+:root[data-theme='dark'],
+[data-theme='dark'] [data-scheme='voltage'],
+[data-scheme='voltage'][data-theme='dark'] {
+  --bg-1: #343b42; --bg-2: #15181b; --bg-3: #0b0d0f;
+  --card-1: #47515a; --card-2: #2a3036; --card-3: #191d21;
+  --key-1: #4d5760; --key-2: #3a434a;
+  --hot-1: #eaff5c; --hot-2: #9be800; --on-hot: #172000; --glow: rgba(170, 240, 0, 0.3); --tint: rgba(170, 240, 0, 0.16);
+  --cool-1: #a8f4ff; --cool-2: #35c3e8; --on-cool: #04252e; --cool-text: #8debfb; --cool-soft: #163039;
+  --text: #ffffff; --muted: #c6cfd5; --link: #dcff5a; --line: #c3f53c;
+  --well: rgba(0, 0, 0, 0.36); --edge: rgba(255, 255, 255, 0.17); --border: rgba(255, 255, 255, 0.13); --shade: rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Dusk ---- */
+[data-scheme='dusk'] {
+  --bg-1: #d9d6ff; --bg-2: #eeeafd; --bg-3: #ffe9e2;
+  --card-1: #ffffff; --card-2: #f4f1ff; --card-3: #dcd7ff;
+  --key-1: #ffffff; --key-2: #dfdbff;
+  --hot-1: #ffbe7d; --hot-2: #ff7285; --on-hot: #33091a; --glow: rgba(255, 114, 133, 0.38); --tint: rgba(255, 114, 133, 0.18);
+  --cool-1: #a9fff1; --cool-2: #5fb4ff; --on-cool: #06263f; --cool-text: #0b5478; --cool-soft: #d5f1fa;
+  --text: #1c1846; --muted: #524d78; --link: #1c1846; --line: #ef6a5c;
+  --well: rgba(76, 66, 170, 0.12); --edge: #ffffff; --border: rgba(76, 66, 170, 0.22); --shade: rgba(76, 66, 170, 0.2);
+}
+[data-theme='dark'] [data-scheme='dusk'],
+[data-scheme='dusk'][data-theme='dark'] {
+  --bg-1: #3c38b4; --bg-2: #1c1a4d; --bg-3: #131230;
+  --card-1: #4d46c4; --card-2: #332e8f; --card-3: #211e5c;
+  --key-1: #504ac6; --key-2: #443db0;
+  --hot-1: #ffbe7d; --hot-2: #ff7285; --on-hot: #33091a; --glow: rgba(255, 114, 133, 0.3); --tint: rgba(255, 114, 133, 0.16);
+  --cool-1: #a9fff1; --cool-2: #5fb4ff; --on-cool: #06263f; --cool-text: #a4f3f5; --cool-soft: #1d2f6b;
+  --text: #ffffff; --muted: #dcdafb; --link: #ffdcb8; --line: #ff9a80;
+  --well: rgba(0, 0, 0, 0.36); --edge: rgba(255, 255, 255, 0.17); --border: rgba(255, 255, 255, 0.13); --shade: rgba(5, 4, 30, 0.45);
+}
+
+/* ---- Ember ---- */
+[data-scheme='ember'] {
+  --bg-1: #ffe0cc; --bg-2: #fff1ea; --bg-3: #fbdfe9;
+  --card-1: #ffffff; --card-2: #fff5ef; --card-3: #ffdccb;
+  --key-1: #ffffff; --key-2: #ffe0d2;
+  --hot-1: #ffb869; --hot-2: #ff7a45; --on-hot: #330d02; --glow: rgba(255, 122, 69, 0.38); --tint: rgba(255, 122, 69, 0.18);
+  --cool-1: #b5f7c4; --cool-2: #45cfa5; --on-cool: #04301f; --cool-text: #0c5a3f; --cool-soft: #d6f5e1;
+  --text: #35152a; --muted: #6a4654; --link: #35152a; --line: #ec6a35;
+  --well: rgba(170, 80, 60, 0.12); --edge: #ffffff; --border: rgba(170, 80, 60, 0.22); --shade: rgba(170, 80, 60, 0.2);
+}
+[data-theme='dark'] [data-scheme='ember'],
+[data-scheme='ember'][data-theme='dark'] {
+  --bg-1: #5d2747; --bg-2: #2a1530; --bg-3: #17101f;
+  --card-1: #733655; --card-2: #4a2547; --card-3: #2b1933;
+  --key-1: #7f3f5f; --key-2: #5c2f55;
+  --hot-1: #ffb869; --hot-2: #ff7a45; --on-hot: #330d02; --glow: rgba(255, 122, 69, 0.3); --tint: rgba(255, 122, 69, 0.16);
+  --cool-1: #b5f7c4; --cool-2: #45cfa5; --on-cool: #04301f; --cool-text: #a8f0c6; --cool-soft: #22383a;
+  --text: #ffffff; --muted: #ecd0dd; --link: #ffcf9f; --line: #ff9a5c;
+  --well: rgba(0, 0, 0, 0.36); --edge: rgba(255, 255, 255, 0.17); --border: rgba(255, 255, 255, 0.13); --shade: rgba(14, 4, 16, 0.45);
+}
+
+/* ---- Track day ---- */
+[data-scheme='track'] {
+  --bg-1: #c5ecea; --bg-2: #eef8f6; --bg-3: #ffe9cc;
+  --card-1: #ffffff; --card-2: #eefaf8; --card-3: #c9ece9;
+  --key-1: #ffffff; --key-2: #cfeeec;
+  --hot-1: #ffc24a; --hot-2: #ff7a1f; --on-hot: #2b1000; --glow: rgba(255, 122, 31, 0.38); --tint: rgba(255, 122, 31, 0.18);
+  --cool-1: #e2fff4; --cool-2: #74f0c6; --on-cool: #032a20; --cool-text: #07573f; --cool-soft: #d0f6e6;
+  --text: #062a2f; --muted: #36595c; --link: #062a2f; --line: #e06a10;
+  --well: rgba(10, 110, 115, 0.12); --edge: #ffffff; --border: rgba(10, 110, 115, 0.22); --shade: rgba(10, 110, 115, 0.2);
+}
+[data-theme='dark'] [data-scheme='track'],
+[data-scheme='track'][data-theme='dark'] {
+  --bg-1: #0f5a60; --bg-2: #0b2c33; --bg-3: #07191e;
+  --card-1: #105d62; --card-2: #0f4a52; --card-3: #0a2b32;
+  --key-1: #16656a; --key-2: #155a61;
+  --hot-1: #ffc24a; --hot-2: #ff7a1f; --on-hot: #2b1000; --glow: rgba(255, 122, 31, 0.3); --tint: rgba(255, 122, 31, 0.16);
+  --cool-1: #e2fff4; --cool-2: #74f0c6; --on-cool: #032a20; --cool-text: #adffe0; --cool-soft: #0e4a45;
+  --text: #ffffff; --muted: #c9ebea; --link: #ffd383; --line: #ffa23a;
+  --well: rgba(0, 0, 0, 0.36); --edge: rgba(255, 255, 255, 0.17); --border: rgba(255, 255, 255, 0.13); --shade: rgba(0, 10, 14, 0.45);
+}

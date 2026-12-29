@@ -5,6 +5,7 @@ import { listClients } from '../db/clients';
 import { listPrograms } from '../db/programs';
 import { activeSession, startSession } from '../db/sessions';
 import { addDays, addToDay, clearPastDays, dateKey, formatTime, isGroupRow, listDay, moveInDay, removeFromDay, setDayPeople, setTimes } from '../db/today';
+import { Ring } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
 import { AddGroupSheet, DayPeopleSheet, peopleSummary } from '../components/GroupSheets';
 import { db } from '../db/db';
@@ -183,6 +184,21 @@ function ClientAction({ clientId, name, label }: { clientId: string; name: strin
 
 const timeOf = (min: number) => formatTime(toTime(min));
 
+/** "36 / min left", or "1:40 / hrs left" from an hour up. */
+function TimeLeftRing({ left, total }: { left: number; total: number }) {
+  const long = left >= 60;
+  return (
+    <Ring fraction={left / total} size={132} thickness={14}>
+      <text x="66" y="72" textAnchor="middle" className="ring-big">
+        {long ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left}
+      </text>
+      <text x="66" y="91" textAnchor="middle" className="ring-small">
+        {long ? 'hrs left' : 'min left'}
+      </text>
+    </Ring>
+  );
+}
+
 /** Two cards above today's list: who's on now (or that you're free), and what comes next. */
 function NowAndNext({ list, names }: { list: DayClient[]; names: Map<string, string> | undefined }) {
   const now = useNowMinutes();
@@ -215,7 +231,9 @@ function NowAndNext({ list, names }: { list: DayClient[]; names: Map<string, str
           <span className="now-when">
             {status.onBreak ? 'On a break' : 'Free'} until {timeOf(status.next.start)}
           </span>
-          <strong className="now-title">{formatMinutes(status.next.start - now)} left</strong>
+          <span className="now-left">
+            <strong className="now-big">{formatMinutes(status.next.start - now)}</strong> left
+          </span>
         </section>
         <section className="now-card" aria-label="Next">
           <span className="now-when">
@@ -230,17 +248,18 @@ function NowAndNext({ list, names }: { list: DayClient[]; names: Map<string, str
   }
   const { current, nextBreak, dayEnds } = status;
   return (
-    <div className="now-next">
+    <div className={`now-next ${current.length === 1 ? 'now-next-one' : ''}`}>
       {current.map((slot) => {
         const item = itemOf(slot.id);
         return (
           <section key={slot.id} className="now-card now-client" aria-label="Now">
-            <span className="now-when">
-              Now, {slot.end === null ? `from ${timeOf(slot.start)}` : `until ${timeOf(slot.end)}`}
-            </span>
-            <strong className="now-title">{nameOf(item)}</strong>
-            <div className="now-foot">
-              <span>{slot.end === null ? 'No finish time' : `${formatMinutes(slot.end - now)} left`}</span>
+            {slot.end !== null && <TimeLeftRing left={slot.end - now} total={slot.end - slot.start} />}
+            <div className="now-body">
+              <span className="now-when">
+                Now, {slot.end === null ? `from ${timeOf(slot.start)}` : `until ${timeOf(slot.end)}`}
+              </span>
+              <strong className="now-title">{nameOf(item)}</strong>
+              {slot.end === null ? <span>No finish time</span> : <span className="visually-hidden">{formatMinutes(slot.end - now)} left</span>}
               {action(item)}
             </div>
           </section>
@@ -250,7 +269,7 @@ function NowAndNext({ list, names }: { list: DayClient[]; names: Map<string, str
         {nextBreak ? (
           <>
             <span className="now-when">Next break, {timeOf(nextBreak.start)}</span>
-            <strong className="now-title">{formatMinutes(nextBreak.end - nextBreak.start)}</strong>
+            <strong className="now-big">{formatMinutes(nextBreak.end - nextBreak.start)}</strong>
             <span>Back at {timeOf(nextBreak.end)}</span>
           </>
         ) : (
@@ -448,10 +467,10 @@ export function TodayScreen() {
       )}
 
       <div className="add-row day-add">
-        <button className="btn btn-primary" onClick={() => setAdding('client')}>
+        <button className={`btn ${list?.length === 0 ? 'btn-primary' : ''}`} onClick={() => setAdding('client')}>
           + Add client
         </button>
-        <button className="btn btn-primary" onClick={() => setAdding('group')}>
+        <button className="btn" onClick={() => setAdding('group')}>
           + Add group
         </button>
       </div>

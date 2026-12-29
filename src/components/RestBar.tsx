@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatDuration, parseDuration } from '../lib/format';
+import { Ring } from './Ring';
 import { Stepper } from './Stepper';
 
 const presets = [30, 60, 90, 120, 180];
@@ -102,10 +103,9 @@ export function RestBar({
 
   if (endAt !== null) {
     const left = Math.max(0, Math.ceil((endAt - now) / 1000));
-    const pct = total > 0 ? Math.min(100, (left / total) * 100) : 0;
     return (
       <div className="rest-bar rest-running" role="timer" aria-label="Rest timer">
-        <div className="rest-progress" style={{ width: `${pct}%` }} />
+        <Ring fraction={total > 0 ? left / total : 0} size={72} thickness={11} />
         <span className="rest-big">{formatDuration(left)}</span>
         <button className="btn" onClick={() => adjust(-15)}>
           −15s
@@ -113,7 +113,7 @@ export function RestBar({
         <button className="btn" onClick={() => adjust(15)}>
           +15s
         </button>
-        <button className="btn btn-danger-outline" onClick={stop}>
+        <button className="btn btn-primary rest-stop" onClick={stop}>
           Stop
         </button>
       </div>

@@ -137,6 +137,25 @@ export interface Session {
   updatedAt: number;
 }
 
+export type HomeworkKind = 'exercise' | 'cardio' | 'food' | 'other';
+
+/** Something a client does on their own, on one day or repeating on set weekdays. */
+export interface Homework {
+  id: string;
+  clientId: string;
+  kind: HomeworkKind;
+  title: string;
+  details: string;
+  startDate: string; // "YYYY-MM-DD"; the only day when it doesn't repeat
+  endDate: string | null; // last day it repeats, or null for no end
+  weekdays: number[]; // 0 = Sunday; empty = doesn't repeat
+  /** Done without being assigned. Never counts as part of the plan. */
+  extra: boolean;
+  doneDates: string[]; // the days it was ticked off
+  createdAt: number;
+  updatedAt: number;
+}
+
 /** An item on the To Do tab, created from a session's to-do box when it finishes. */
 export interface Todo {
   id: string;
@@ -204,6 +223,7 @@ export class WorkoutDB extends Dexie {
   dayClients!: EntityTable<DayClient, 'id'>;
   photos!: EntityTable<Photo, 'id'>;
   groups!: EntityTable<ClientGroup, 'id'>;
+  homework!: EntityTable<Homework, 'id'>;
 
   constructor(name = 'workout-tracker') {
     super(name);
@@ -291,6 +311,8 @@ export class WorkoutDB extends Dexie {
             s.groupPosition ??= 0;
           }),
       );
+    // v12: homework on each client's calendar.
+    this.version(12).stores({ homework: 'id, clientId' });
   }
 }
 

@@ -4,6 +4,7 @@ import type { Session, SessionEntry, SetLog } from '../db/db';
 import { exerciseHistory, formatHistoryDate } from '../lib/history';
 import { getClient } from '../db/clients';
 import { ClientCalendar } from '../components/ClientCalendar';
+import { SinceLastTime } from '../components/SinceLastTime';
 import { NoteAlerts } from '../components/NoteAlerts';
 import { ExerciseNotesSheet } from '../components/ExerciseNotesSheet';
 import {
@@ -347,6 +348,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
       </div>
 
       {!finished && <NoteAlerts sessions={allSessions} />}
+      {!finished && <SinceLastTime session={session} sessions={allSessions} />}
 
       {session.entries.length === 0 && <p className="muted empty">This program has no exercises. Add one below.</p>}
 
@@ -518,7 +520,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
       )}
       {dialog === 'calendar' && (
         <Sheet title={`${client?.name ?? 'Client'}’s calendar`} wide onCancel={() => setDialog(null)}>
-          <ClientCalendar sessions={allSessions} />
+          <ClientCalendar clientId={clientId} sessions={allSessions} />
           <div className="sheet-actions">
             <button type="button" className="btn btn-primary" onClick={() => setDialog(null)}>
               Close

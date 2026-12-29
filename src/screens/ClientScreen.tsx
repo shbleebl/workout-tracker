@@ -161,7 +161,7 @@ export function ClientScreen({ id }: { id: string }) {
 
       <div className="card">
         <h2>Calendar</h2>
-        <ClientCalendar key={client.id} sessions={past} onOpen={openSession} />
+        <ClientCalendar key={client.id} clientId={client.id} sessions={past} onOpen={openSession} />
       </div>
 
       <div className="card">

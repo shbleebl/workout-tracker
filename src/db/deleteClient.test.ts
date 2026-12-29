@@ -3,6 +3,7 @@ import { addClient, clientDataCounts, deleteClient, setArchived } from './client
 import { addExercise, addSuperset, createProgram, defaultExercise } from './programs';
 import { finishSession, setSessionTodoText, startSession } from './sessions';
 import { addPhoto } from './photos';
+import { addHomework } from './homework';
 import { addTodo } from './todos';
 import { createGroup } from './groups';
 import { addGroupToDay, addToDay, dateKey } from './today';
@@ -40,6 +41,8 @@ it('deletes the client and everything of theirs, and nobody else’s', async () 
   await addTodo('Order bands'); // no client: kept
   await addPhoto(alex.c.id, fakePhoto);
   await addPhoto(blair.c.id, fakePhoto);
+  for (const id of [alex.c.id, blair.c.id])
+    await addHomework(id, { kind: 'food', title: 'Track food', details: '', startDate: '2026-12-01', endDate: null, weekdays: [1] });
   // A group session with Alex and Blair
   await startGroupSession('Pair', [
     { clientId: alex.c.id, programId: alex.p.id },
@@ -52,11 +55,11 @@ it('deletes the client and everything of theirs, and nobody else’s', async () 
   await addGroupToDay(dateKey(), trio.id);
 
   await setArchived(alex.c.id, true);
-  expect(await clientDataCounts(alex.c.id)).toEqual({ programs: 1, sessions: 2, photos: 1, todos: 2 });
+  expect(await clientDataCounts(alex.c.id)).toEqual({ programs: 1, sessions: 2, photos: 1, todos: 2, homework: 1 });
   await deleteClient(alex.c.id);
 
   expect(await db.clients.get(alex.c.id)).toBeUndefined();
-  expect(await clientDataCounts(alex.c.id)).toEqual({ programs: 0, sessions: 0, photos: 0, todos: 0 });
+  expect(await clientDataCounts(alex.c.id)).toEqual({ programs: 0, sessions: 0, photos: 0, todos: 0, homework: 0 });
   const programIds = (await db.programs.toArray()).map((p) => p.id);
   expect((await db.exercises.toArray()).every((e) => programIds.includes(e.programId))).toBe(true);
   expect((await db.supersets.toArray()).every((x) => programIds.includes(x.programId))).toBe(true);
@@ -64,7 +67,7 @@ it('deletes the client and everything of theirs, and nobody else’s', async () 
 
   // Everyone else is untouched
   expect(await db.clients.count()).toBe(2);
-  expect(await clientDataCounts(blair.c.id)).toEqual({ programs: 1, sessions: 1, photos: 1, todos: 0 });
+  expect(await clientDataCounts(blair.c.id)).toEqual({ programs: 1, sessions: 1, photos: 1, todos: 0, homework: 1 });
   expect(await db.exercises.count()).toBe(4);
   // Groups: Pair would have one person left, so it's gone; Trio keeps two
   expect(await db.groups.get(pair.id)).toBeUndefined();

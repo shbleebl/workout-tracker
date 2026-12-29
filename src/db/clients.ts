@@ -57,18 +57,19 @@ export async function countArchived(): Promise<number> {
 
 /** What deleting a client would remove, for the confirm window. */
 export async function clientDataCounts(id: string) {
-  const [programs, sessions, photos, todos] = await Promise.all([
+  const [programs, sessions, photos, todos, homework] = await Promise.all([
     db.programs.where('clientId').equals(id).count(),
     db.sessions.where('clientId').equals(id).count(),
     db.photos.where('clientId').equals(id).count(),
     db.todos.filter((t) => t.clientId === id).count(),
+    db.homework.where('clientId').equals(id).count(),
   ]);
-  return { programs, sessions, photos, todos };
+  return { programs, sessions, photos, todos, homework };
 }
 
 /**
  * Deletes an archived client and everything that is theirs: programs (with
- * exercises and supersets), sessions, photos and to-dos. They are also taken
+ * exercises and supersets), sessions, photos, homework and to-dos. They are also taken
  * off day lists and saved groups; a saved group left with fewer than two
  * people is deleted. All or nothing. Other clients' data is never touched,
  * including the other people's sessions from a group session.
@@ -76,7 +77,7 @@ export async function clientDataCounts(id: string) {
 export async function deleteClient(id: string): Promise<void> {
   await db.transaction(
     'rw',
-    [db.clients, db.programs, db.exercises, db.supersets, db.sessions, db.photos, db.todos, db.dayClients, db.groups],
+    [db.clients, db.programs, db.exercises, db.supersets, db.sessions, db.photos, db.todos, db.dayClients, db.groups, db.homework],
     async () => {
       const client = await db.clients.get(id);
       if (!client) return;
@@ -87,6 +88,7 @@ export async function deleteClient(id: string): Promise<void> {
       await db.programs.bulkDelete(programIds);
       await db.sessions.where('clientId').equals(id).delete();
       await db.photos.where('clientId').equals(id).delete();
+      await db.homework.where('clientId').equals(id).delete();
       await db.todos.filter((t) => t.clientId === id).delete();
       for (const row of await db.dayClients.where('clientIds').equals(id).toArray()) {
         const left = row.clientIds.filter((c) => c !== id);

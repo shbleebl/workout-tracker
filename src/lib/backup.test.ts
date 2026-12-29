@@ -6,7 +6,7 @@ import { finishSession, setSessionTodoText, startSession } from '../db/sessions'
 import { addToDay } from '../db/today';
 import { backupFileName, collectData, makeBackupZip, readBackupZip, restoreData, type BackupData } from './backup';
 
-const TABLES = ['clients', 'programs', 'exercises', 'supersets', 'sessions', 'todos', 'dayClients', 'groups', 'photos'] as const;
+const TABLES = ['clients', 'programs', 'exercises', 'supersets', 'sessions', 'todos', 'dayClients', 'groups', 'homework', 'photos'] as const;
 beforeEach(() => Promise.all(TABLES.map((t) => db.table(t).clear())));
 
 // Placeholder bytes stand in for photos: no real images in tests.
@@ -33,6 +33,8 @@ async function sampleData(): Promise<BackupData> {
   const { createGroup } = await import('../db/groups');
   const other = await addClient({ name: 'Morgan Example' });
   await createGroup({ name: 'Pair', clientIds: [c.id, other.id] });
+  const { addHomework } = await import('../db/homework');
+  await addHomework(c.id, { kind: 'cardio', title: 'Walk 20 min', details: '', startDate: '2026-12-14', endDate: null, weekdays: [1, 3] });
   const data = await collectData();
   // The test database can't hold real Blobs, so add the photo here instead.
   return { ...data, photos: [placeholderPhoto(c.id)] };

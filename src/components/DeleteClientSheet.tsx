@@ -18,6 +18,7 @@ export function DeleteClientSheet({ client, onCancel, onDeleted }: { client: Cli
         plural(counts.sessions, 'session'),
         plural(counts.photos, 'photo'),
         plural(counts.todos, 'to-do'),
+        plural(counts.homework, 'homework item'),
       ]
     : [];
 

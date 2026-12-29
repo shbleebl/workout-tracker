@@ -9,7 +9,7 @@ vi.mock('virtual:pwa-register/react', () => ({
 beforeEach(async () => {
   window.location.hash = '';
   sessionStorage.clear();
-  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear(), db.dayClients.clear(), db.photos.clear(), db.groups.clear()]);
+  await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear(), db.dayClients.clear(), db.photos.clear(), db.groups.clear(), db.homework.clear()]);
 });
 
 it('switches between the main screens', async () => {
@@ -663,7 +663,7 @@ it('deletes an archived client for good after a confirm', async () => {
   await setArchived(c.id, true);
   fireEvent.click(await screen.findByRole('button', { name: 'Delete client' }));
   const d = await screen.findByRole('dialog', { name: 'Delete Alex Sample?' });
-  await waitFor(() => expect(d).toHaveTextContent('1 program, 0 sessions, 0 photos and 0 to-dos'));
+  await waitFor(() => expect(d).toHaveTextContent('1 program, 0 sessions, 0 photos, 0 to-dos and 0 homework items'));
   fireEvent.click(within(d).getByRole('button', { name: 'Delete forever' }));
   expect(await screen.findByRole('heading', { name: 'Clients' })).toBeInTheDocument();
   expect((await db.clients.toArray()).map((x) => x.name)).toEqual(['Blair Sample']);
@@ -836,4 +836,45 @@ it('shows completed sessions on the client calendar, on their page and during a 
   fireEvent.click(await screen.findByRole('button', { name: /10, 1 session$/ }));
   fireEvent.click(document.querySelector('button.cal-session')!);
   await waitFor(() => expect(window.location.hash).toBe(`#/clients/${c.id}/sessions/${past.id}`));
+});
+
+it('adds homework on the calendar and ticks it off at the next session', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram } = await import('./db/programs');
+  const { startSession } = await import('./db/sessions');
+  const { addDays, dateKey } = await import('./db/today');
+  const c = await addClient({ name: 'Alex Sample' });
+  const p = await createProgram(c.id, 'Day A');
+  window.location.hash = `#/clients/${c.id}`;
+  render(<App />);
+
+  fireEvent.click(await screen.findByRole('button', { name: '+ Homework' }));
+  let sheet = screen.getByRole('dialog', { name: 'Add homework' });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+  expect(await within(sheet).findByRole('alert')).toHaveTextContent('Type what to do');
+  // Food fills itself in: every day
+  fireEvent.click(within(sheet).getByRole('radio', { name: 'Food' }));
+  fireEvent.change(within(sheet).getByLabelText('First day'), { target: { value: addDays(dateKey(), -2) } });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(await screen.findByRole('button', { name: 'Track food done' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Track food done' })).toHaveAttribute('aria-pressed', 'true'));
+
+  // The two days before today are asked about in the session
+  const s = await startSession(c.id, p.id);
+  window.location.hash = `#/clients/${c.id}/sessions/${s.id}`;
+  const card = await screen.findByRole('region', { name: 'Since last time' });
+  expect(card).toHaveTextContent('0 of 2 homework done');
+  fireEvent.click(within(card).getByRole('button', { name: 'All done' }));
+  await waitFor(() => expect(card).toHaveTextContent('2 of 2 homework done'));
+  expect((await db.homework.toArray())[0].doneDates).toHaveLength(3);
+
+  // Homework can also be added from the calendar during the session, without closing it
+  fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
+  const calendar = screen.getByRole('dialog', { name: 'Alex Sample’s calendar' });
+  fireEvent.click(within(calendar).getByRole('button', { name: '+ Something extra' }));
+  sheet = screen.getByRole('dialog', { name: 'Something extra they did' });
+  fireEvent.change(within(sheet).getByLabelText('What they did'), { target: { value: 'Bike ride' } });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+  expect(await within(calendar).findByRole('button', { name: 'Edit Bike ride' })).toHaveTextContent('Extra');
 });

@@ -582,7 +582,7 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .cal-trained { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); font-weight: 700; }
 .cal-today { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
 .cal-selected { outline: 3px solid var(--primary); outline-offset: -1px; }
-.cal-mark { display: inline-block; font-size: 0.8rem; }
+.cal-mark { display: inline-flex; align-items: center; gap: 5px; min-height: 0.9rem; font-size: 0.8rem; }
 .cal-details { margin: 16px 0; }
 .cal-details h3 { margin: 0 0 8px; font-size: 1.05rem; }
 .cal-details p { margin: 0; }
@@ -594,3 +594,32 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 button.cal-session:active { background: var(--pressed); }
 .cal-summary { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .cal-open { color: var(--muted); font-size: 1.6rem; }
+
+/* ---- Homework ---- */
+.cal-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 0.85rem; }
+.hw-dot { display: inline-block; flex: none; width: 11px; height: 11px; border: 2px solid var(--primary); border-radius: 50%; }
+.hw-all { background: var(--primary); }
+.hw-some { background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+.hw-none { border-color: var(--muted); }
+.cal-session + .hw-item, .hw-item + .hw-item { margin-top: 8px; }
+.hw-item { display: flex; align-items: stretch; gap: 8px; }
+.hw-check { flex: none; width: 60px; min-height: 60px; padding: 0; font-size: 1.3rem; color: var(--done-idle); }
+.hw-check[aria-pressed='true'], .hw-chip[aria-pressed='true'] { background: var(--success); border-color: var(--success); color: #fff; }
+.hw-edit {
+  flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 8px 16px;
+  font: inherit; color: inherit; text-align: left; background: transparent; border: 1px solid var(--border); border-radius: 12px;
+}
+.hw-edit:active { background: var(--pressed); }
+.hw-edit-label { color: var(--primary); font-size: 0.9rem; font-weight: 600; }
+.hw-details { white-space: pre-wrap; }
+.cal-actions { display: flex; gap: 12px; margin-top: 12px; }
+.hw-days { display: grid; grid-template-columns: 1.6fr repeat(7, minmax(0, 1fr)); gap: 6px; }
+.hw-days .btn { padding: 0; }
+.hw-days .btn[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.hw-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.hw-actions .push-right { margin-left: auto; }
+.hw-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.hw-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.hw-none-due { margin: 0; }
+.hw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.hw-chip { min-width: 84px; padding: 0 12px; }

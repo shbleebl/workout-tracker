@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { Session, SessionEntry, SetLog } from '../db/db';
 import { exerciseHistory, formatHistoryDate } from '../lib/history';
 import { getClient } from '../db/clients';
+import { NoteAlerts } from '../components/NoteAlerts';
 import { ExerciseNotesSheet } from '../components/ExerciseNotesSheet';
 import {
   addExerciseToSession,
@@ -340,6 +341,8 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
         </div>
       </div>
 
+      {!finished && <NoteAlerts sessions={allSessions} />}
+
       {session.entries.length === 0 && <p className="muted empty">This program has no exercises. Add one below.</p>}
 
       {blocks.map((block, b) => {
@@ -463,6 +466,9 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
           placeholder="How did it go? Anything to remember next time?"
         />
       </label>
+      {!finished && (
+        <p className="muted field-help">Shows as an alert on the client’s page and in their next session, until you delete or keep it.</p>
+      )}
 
       <label className="field">
         <span>To do</span>

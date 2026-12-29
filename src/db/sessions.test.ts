@@ -20,6 +20,12 @@ import {
   removeSupersetFromSession,
   roundsOf,
   setEntryNotes,
+  setSessionNotes,
+  hasNoteAlert,
+  keepNoteAlert,
+  removeNoteAlert,
+  reopenSession,
+  getSession,
 } from './sessions';
 import { listProgramItems } from './programs';
 import { countOpenTodos, listOpenTodos, setTodoDone } from './todos';
@@ -248,4 +254,55 @@ it('exercise notes edited in a session are kept in the program for next time', a
   expect((await db.sessions.get(first.id))?.entries[0].notes).toBe('Seat 5');
   expect((await listExercises(p.id))[0].notes).toBe('Seat 6');
   expect((await db.sessions.get(second.id))?.entries[0].notes).toBe('Seat 6');
+});
+
+describe('note alerts', () => {
+  async function finished(notes: string) {
+    const now = Date.now();
+    await db.clients.put({ id: 'alert-client', name: 'Alex Sample', notes: 'Bad knee', archived: 0, createdAt: now, updatedAt: now });
+    const p = await createProgram('alert-client', 'Day A');
+    const s = await startSession('alert-client', p.id);
+    if (notes) await setSessionNotes(s.id, notes);
+    expect(hasNoteAlert((await getSession(s.id))!)).toBe(false); // not while it's in progress
+    await finishSession(s.id);
+    return s.id;
+  }
+  const alerting = async (id: string) => hasNoteAlert((await getSession(id))!);
+  const clientNotes = async () => (await db.clients.get('alert-client'))!.notes;
+
+  it('alerts after finishing with notes, until deleted; the notes stay on the session', async () => {
+    const id = await finished('Sore shoulder');
+    expect(await alerting(id)).toBe(true);
+    await removeNoteAlert(id);
+    expect(await alerting(id)).toBe(false);
+    expect((await getSession(id))!.notes).toBe('Sore shoulder');
+    expect(await clientNotes()).toBe('Bad knee');
+    // Reopened and finished again: only a changed note alerts again
+    await reopenSession(id);
+    await finishSession(id);
+    expect(await alerting(id)).toBe(false);
+    await reopenSession(id);
+    await setSessionNotes(id, 'Shoulder is fine now');
+    await finishSession(id);
+    expect(await alerting(id)).toBe(true);
+  });
+
+  it('keeping it adds it to the client notes once', async () => {
+    const id = await finished(' Sore shoulder ');
+    await Promise.all([keepNoteAlert(id), keepNoteAlert(id)]);
+    expect(await clientNotes()).toBe('Bad knee\nSore shoulder');
+    expect(await alerting(id)).toBe(false);
+  });
+
+  it('no notes, no alert; notes written after finishing do alert, older sessions do not', async () => {
+    const id = await finished('');
+    expect(await alerting(id)).toBe(false);
+    await setSessionNotes(id, 'Forgot: sore');
+    await setSessionNotes(id, 'Forgot: sore shoulder');
+    expect(await alerting(id)).toBe(true);
+    const old = await finished('From before this feature');
+    await db.sessions.where('id').equals(old).modify((s) => void delete s.noteAlert);
+    await setSessionNotes(old, 'From before this feature, edited');
+    expect(await alerting(old)).toBe(false);
+  });
 });

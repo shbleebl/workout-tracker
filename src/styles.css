@@ -561,3 +561,11 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
   .day-row .day-name { order: -1; flex-basis: 100%; }
   .day-row .day-times { margin-right: auto; }
 }
+
+/* ---- Note from a past session, shown as an alert ---- */
+.note-alert {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; padding: 14px 16px;
+  background: var(--notice-bg); border: 1px solid var(--notice-border); border-left-width: 6px; border-radius: 12px;
+}
+.note-alert-text { flex: 1 1 300px; min-width: 0; overflow-wrap: anywhere; }
+.note-alert-actions { display: flex; gap: 12px; margin-left: auto; }

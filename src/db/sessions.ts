@@ -187,7 +187,35 @@ export async function setEntryNotes(sessionId: string, entryIndex: number, notes
 
 export function setSessionNotes(sessionId: string, notes: string) {
   return modify(sessionId, (s) => {
+    const before = s.notes.trim();
     s.notes = notes;
+    if (notes.trim() === before) return;
+    if (s.finishedAt === null) delete s.noteAlert; // a new note: finishing decides again
+    else if (!before && s.noteAlert === undefined) s.noteAlert = true; // written after finishing
+  });
+}
+
+/** True while this session's notes should show as an alert for its client. */
+export function hasNoteAlert(s: Session): boolean {
+  return s.finishedAt !== null && s.noteAlert === true && s.notes.trim() !== '';
+}
+
+/** Takes the alert away. The notes stay on the past session. */
+export function removeNoteAlert(sessionId: string) {
+  return modify(sessionId, (s) => {
+    s.noteAlert = false;
+  });
+}
+
+/** Adds the alert's notes to the end of the client's own notes, then takes the alert away. */
+export async function keepNoteAlert(sessionId: string): Promise<void> {
+  await db.transaction('rw', db.sessions, db.clients, async () => {
+    const s = await db.sessions.get(sessionId);
+    const client = s && (await db.clients.get(s.clientId));
+    if (!client || !hasNoteAlert(s)) return; // e.g. a second quick tap
+    const now = Date.now();
+    await db.clients.update(client.id, { notes: [client.notes, s.notes.trim()].filter(Boolean).join('\n'), updatedAt: now });
+    await db.sessions.update(s.id, { noteAlert: false, updatedAt: now });
   });
 }
 
@@ -229,6 +257,7 @@ export async function finishSession(sessionId: string): Promise<void> {
       await db.todos.bulkAdd(todos);
     }
     s.finishedAt = now;
+    if (s.noteAlert === undefined && s.notes.trim()) s.noteAlert = true;
     s.updatedAt = now;
     await db.sessions.put(s);
   });

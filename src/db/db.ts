@@ -117,6 +117,12 @@ export interface Session {
   startedAt: number;
   finishedAt: number | null; // null while in progress
   notes: string;
+  /**
+   * Whether the notes show as an alert for this client: true once finished with
+   * notes, false when deleted or kept. Missing = not decided yet (in progress,
+   * no notes, or finished before alerts existed).
+   */
+  noteAlert?: boolean;
   /** To-do items typed during the session, one per line. Added to the To Do list on finish. */
   todoText: string;
   entries: SessionEntry[];

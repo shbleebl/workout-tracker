@@ -4,6 +4,7 @@ import { getClient, setArchived, updateClient } from '../db/clients';
 import { DeleteClientSheet } from '../components/DeleteClientSheet';
 import { createProgram, listPrograms } from '../db/programs';
 import { ImportProgramsButton, ShareProgramsSheet } from '../components/ProgramSharing';
+import { NoteAlerts } from '../components/NoteAlerts';
 import { ClientForm } from '../components/ClientForm';
 import { ClientPhotos } from '../components/ClientPhotos';
 import { NameSheet, Sheet } from '../components/Sheet';
@@ -87,6 +88,8 @@ export function ClientScreen({ id }: { id: string }) {
           )}
         </div>
       </div>
+
+      <NoteAlerts sessions={sessions ?? []} />
 
       {active ? (
         <div className="notice notice-session">

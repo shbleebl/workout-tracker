@@ -776,3 +776,30 @@ it('Today works out breaks from the times, and shows now and next', async () => 
     vi.useRealTimers();
   }
 });
+
+it('session notes come back as an alert on the client page and in the next session', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram } = await import('./db/programs');
+  const c = await addClient({ name: 'Alex Sample' });
+  await createProgram(c.id, 'Day A');
+  window.location.hash = `#/clients/${c.id}`;
+  render(<App />);
+
+  async function startFromClient() {
+    const start = await screen.findByRole('button', { name: 'Start session' });
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
+    await screen.findByRole('heading', { name: 'Day A' });
+  }
+  await startFromClient();
+  fireEvent.change(screen.getByLabelText('Session notes'), { target: { value: 'Sore shoulder' } });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Finish session' })[0]);
+
+  // On the client's page, then still there in the next session
+  expect(await screen.findByRole('region', { name: 'Note from last time' })).toHaveTextContent('Sore shoulder');
+  await startFromClient();
+  const alert = await screen.findByRole('region', { name: 'Note from last time' });
+  fireEvent.click(within(alert).getByRole('button', { name: 'Keep in client notes' }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Note from last time' })).toBeNull());
+  expect((await db.clients.get(c.id))?.notes).toBe('Sore shoulder');
+});

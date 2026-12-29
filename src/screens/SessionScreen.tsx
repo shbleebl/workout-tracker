@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { Session, SessionEntry, SetLog } from '../db/db';
 import { exerciseHistory, formatHistoryDate } from '../lib/history';
 import { getClient } from '../db/clients';
+import { ClientCalendar } from '../components/ClientCalendar';
 import { NoteAlerts } from '../components/NoteAlerts';
 import { ExerciseNotesSheet } from '../components/ExerciseNotesSheet';
 import {
@@ -30,7 +31,7 @@ import { defaultExercise, defaultSuperset, exerciseNamesForClient, weightLabelsF
 import { SupersetForm } from '../components/SupersetForm';
 import { ExerciseForm, NEW_SUPERSET } from '../components/ExerciseForm';
 import { RestBar } from '../components/RestBar';
-import { ConfirmSheet } from '../components/Sheet';
+import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { Stepper } from '../components/Stepper';
 import { formatDuration, parseDuration, typeLabels } from '../lib/format';
 import { navigate, sessionBack } from '../lib/route';
@@ -202,6 +203,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
     | 'add'
     | 'delete'
     | 'addSuperset'
+    | 'calendar'
     | { kind: 'addToSuperset' | 'editSuperset' | 'removeSuperset'; groupId: string }
     | null
   >(null);
@@ -320,6 +322,9 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
           </p>
         </div>
         <div className="header-actions">
+          <button className="btn" onClick={() => setDialog('calendar')}>
+            Calendar
+          </button>
           <button className="btn btn-danger-outline" onClick={() => setDialog('delete')}>
             {group ? 'Remove' : 'Delete'}
           </button>
@@ -510,6 +515,16 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
             setNotesFor(null);
           }}
         />
+      )}
+      {dialog === 'calendar' && (
+        <Sheet title={`${client?.name ?? 'Client'}’s calendar`} wide onCancel={() => setDialog(null)}>
+          <ClientCalendar sessions={allSessions} />
+          <div className="sheet-actions">
+            <button type="button" className="btn btn-primary" onClick={() => setDialog(null)}>
+              Close
+            </button>
+          </div>
+        </Sheet>
       )}
       {dialog === 'add' && (
         <ExerciseForm

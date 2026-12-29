@@ -6,6 +6,7 @@ import { createProgram, listPrograms } from '../db/programs';
 import { ImportProgramsButton, ShareProgramsSheet } from '../components/ProgramSharing';
 import { NoteAlerts } from '../components/NoteAlerts';
 import { ClientForm } from '../components/ClientForm';
+import { ClientCalendar } from '../components/ClientCalendar';
 import { ClientPhotos } from '../components/ClientPhotos';
 import { NameSheet, Sheet } from '../components/Sheet';
 import { listSessions, progress, startSession } from '../db/sessions';
@@ -156,6 +157,11 @@ export function ClientScreen({ id }: { id: string }) {
             ))}
           </ul>
         )}
+      </div>
+
+      <div className="card">
+        <h2>Calendar</h2>
+        <ClientCalendar key={client.id} sessions={past} onOpen={openSession} />
       </div>
 
       <div className="card">

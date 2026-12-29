@@ -803,3 +803,37 @@ it('session notes come back as an alert on the client page and in the next sessi
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Note from last time' })).toBeNull());
   expect((await db.clients.get(c.id))?.notes).toBe('Sore shoulder');
 });
+
+it('shows completed sessions on the client calendar, on their page and during a session', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram } = await import('./db/programs');
+  const { finishSession, startSession } = await import('./db/sessions');
+  const c = await addClient({ name: 'Alex Sample' });
+  const p = await createProgram(c.id, 'Day A');
+  const now = new Date();
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 10, 9);
+  const past = await startSession(c.id, p.id);
+  await finishSession(past.id);
+  await db.sessions.update(past.id, { startedAt: lastMonth.getTime() });
+  const active = await startSession(c.id, p.id);
+
+  // During a session: look back a month without leaving the workout
+  window.location.hash = `#/clients/${c.id}/sessions/${active.id}`;
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
+  const sheet = screen.getByRole('dialog', { name: 'Alex Sample’s calendar' });
+  expect(within(sheet).getByText(/0 sessions/)).toBeInTheDocument(); // the one in progress isn't counted
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Previous month' }));
+  fireEvent.click(await within(sheet).findByRole('button', { name: /10, 1 session$/ }));
+  expect(within(sheet).getByText('Day A')).toBeInTheDocument();
+  expect(within(sheet).queryByRole('button', { name: /Day A/ })).toBeNull();
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+
+  // On the client's page a session opens
+  window.location.hash = `#/clients/${c.id}`;
+  await screen.findByRole('heading', { name: 'Calendar' });
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+  fireEvent.click(await screen.findByRole('button', { name: /10, 1 session$/ }));
+  fireEvent.click(document.querySelector('button.cal-session')!);
+  await waitFor(() => expect(window.location.hash).toBe(`#/clients/${c.id}/sessions/${past.id}`));
+});

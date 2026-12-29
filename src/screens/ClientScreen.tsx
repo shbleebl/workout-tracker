@@ -8,7 +8,7 @@ import { ClientForm } from '../components/ClientForm';
 import { ClientPhotos } from '../components/ClientPhotos';
 import { NameSheet, Sheet } from '../components/Sheet';
 import { listSessions, progress, startSession } from '../db/sessions';
-import { navigate, sessionRoute } from '../lib/route';
+import { clientBack, navigate, sessionRoute } from '../lib/route';
 
 export function ClientScreen({ id }: { id: string }) {
   // null = looked it up and it doesn't exist; undefined = still loading
@@ -25,8 +25,8 @@ export function ClientScreen({ id }: { id: string }) {
   if (client === undefined) return null;
 
   const back = (
-    <button className="btn btn-back" onClick={() => navigate({ name: 'clients' })}>
-      ‹ Clients
+    <button className="btn btn-back" onClick={() => navigate({ name: clientBack() })}>
+      ‹ {clientBack() === 'today' ? 'Today' : 'Clients'}
     </button>
   );
 

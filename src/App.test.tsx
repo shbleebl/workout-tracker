@@ -8,6 +8,7 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 beforeEach(async () => {
   window.location.hash = '';
+  sessionStorage.clear();
   await Promise.all([db.clients.clear(), db.programs.clear(), db.exercises.clear(), db.supersets.clear(), db.sessions.clear(), db.todos.clear(), db.dayClients.clear(), db.photos.clear(), db.groups.clear()]);
 });
 
@@ -168,6 +169,7 @@ it('builds a superset and sets a default rest', async () => {
     fireEvent.change(within(dialog).getByLabelText('Exercise'), { target: { value: name } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await screen.findByRole('button', { name: `Edit ${name}` });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // closed before the next one opens
   }
   expect(screen.getByText('2A')).toBeInTheDocument();
   expect(screen.getByText('2B')).toBeInTheDocument();
@@ -534,6 +536,7 @@ it('runs a group session: a program per person, name tabs, one finish', async ()
     const a = await createProgram(c.id, 'Day A');
     await addExercise(a.id, { ...defaultExercise, name: 'Goblet squat', sets: 1, weightLb: 30 });
     const b = await createProgram(c.id, 'Day B');
+    await db.programs.update(b.id, { createdAt: a.createdAt + 1 }); // never tied, so Day A is first
     await addExercise(b.id, { ...defaultExercise, name: 'Deadlift', sets: 1, weightLb: 95 });
     people.push(c);
   }
@@ -698,4 +701,41 @@ it('edits exercise notes during a session, for regular and superset exercises', 
   expect(await screen.findByText('Row: Seat 3')).toBeInTheDocument();
   const saved = await db.exercises.toArray();
   expect(Object.fromEntries(saved.map((e) => [e.name, e.notes]))).toEqual({ 'Leg press': 'Seat 6, arms 2', Row: 'Seat 3' });
+});
+
+it('back returns to Today for a client or session opened from Today, else to where it was opened', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram, addExercise, defaultExercise } = await import('./db/programs');
+  const { addToDay, dateKey } = await import('./db/today');
+  const c = await addClient({ name: 'Alex Sample' });
+  const p = await createProgram(c.id, 'Day A');
+  await addExercise(p.id, { ...defaultExercise, name: 'Squat' });
+  await addToDay(dateKey(), c.id);
+  render(<App />);
+
+  // Today → client → back
+  fireEvent.click(await screen.findByRole('button', { name: /^Alex Sample/ }));
+  fireEvent.click(await screen.findByRole('button', { name: '‹ Today' }));
+  expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+
+  // Today → session → back
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled()); // once programs load
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  expect(await screen.findByRole('heading', { name: 'Day A' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '‹ Today' }));
+  expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+
+  // Today → client → session → back to the client → back to Today
+  fireEvent.click(await screen.findByRole('button', { name: /^Alex Sample/ }));
+  await screen.findByRole('heading', { name: 'Alex Sample' }); // Today has a Resume button too
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+  fireEvent.click(await screen.findByRole('button', { name: '‹ Alex Sample' }));
+  expect(await screen.findByRole('heading', { name: 'Alex Sample' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '‹ Today' })).toBeInTheDocument();
+
+  // Clients → client → back
+  fireEvent.click(screen.getByRole('button', { name: 'Clients' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Alex Sample/ }));
+  fireEvent.click(await screen.findByRole('button', { name: '‹ Clients' }));
+  expect(await screen.findByRole('heading', { name: 'Clients' })).toBeInTheDocument();
 });

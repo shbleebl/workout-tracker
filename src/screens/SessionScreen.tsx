@@ -32,7 +32,7 @@ import { RestBar } from '../components/RestBar';
 import { ConfirmSheet } from '../components/Sheet';
 import { Stepper } from '../components/Stepper';
 import { formatDuration, parseDuration, typeLabels } from '../lib/format';
-import { navigate } from '../lib/route';
+import { navigate, sessionBack } from '../lib/route';
 import { useWakeLock } from '../lib/wakeLock';
 
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -241,9 +241,10 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
   }, [todoText, sessionId]);
 
   const toClient = () => navigate({ name: 'client', id: clientId });
+  const fromToday = sessionBack() === 'today';
   const back = (
-    <button className="btn btn-back" onClick={toClient}>
-      ‹ {client?.name ?? 'Client'}
+    <button className="btn btn-back" onClick={fromToday ? () => navigate({ name: 'today' }) : toClient}>
+      ‹ {fromToday ? 'Today' : (client?.name ?? 'Client')}
     </button>
   );
 

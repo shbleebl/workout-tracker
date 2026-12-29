@@ -58,10 +58,35 @@ export function navigate(route: Route) {
   window.location.hash = routeToHash(route);
 }
 
+// ---- Where the back buttons lead ----
+// Clients and sessions can be opened from Today or from Clients, so we remember
+// which. Kept in sessionStorage so it survives the reload after "Update now".
+const LIST_KEY = 'back-list';
+const SESSION_KEY = 'back-session';
+
+/** Notes where the trainer is coming from. Call on every screen change. */
+export function rememberOrigin(prev: Route, next: Route) {
+  if (next.name === 'today' || next.name === 'clients') sessionStorage.setItem(LIST_KEY, next.name);
+  if (next.name === 'session' && (prev.name === 'today' || prev.name === 'client')) sessionStorage.setItem(SESSION_KEY, prev.name);
+}
+
+/** The list a client page goes back to: whichever of Today or Clients was open last. */
+export const clientBack = (): 'today' | 'clients' => (sessionStorage.getItem(LIST_KEY) === 'today' ? 'today' : 'clients');
+
+/** A session goes back to Today if it was opened straight from there, else to the client. */
+export const sessionBack = (): 'today' | 'client' => (sessionStorage.getItem(SESSION_KEY) === 'today' ? 'today' : 'client');
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const onChange = () => setRoute(parseRoute(window.location.hash));
+    let prev = parseRoute(window.location.hash);
+    rememberOrigin(prev, prev);
+    const onChange = () => {
+      const next = parseRoute(window.location.hash);
+      rememberOrigin(prev, next);
+      prev = next;
+      setRoute(next);
+    };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);

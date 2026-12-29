@@ -4,6 +4,7 @@ import { getClient, setArchived, updateClient } from '../db/clients';
 import { DeleteClientSheet } from '../components/DeleteClientSheet';
 import { createProgram, listPrograms } from '../db/programs';
 import { ImportProgramsButton, ShareProgramsSheet } from '../components/ProgramSharing';
+import { LeaderboardSwitch } from '../components/LeaderboardMembers';
 import { NoteAlerts } from '../components/NoteAlerts';
 import { ClientForm } from '../components/ClientForm';
 import { ClientCalendar } from '../components/ClientCalendar';
@@ -195,6 +196,11 @@ export function ClientScreen({ id }: { id: string }) {
             {showAllSessions ? 'Show fewer' : `Show all ${past.length} sessions`}
           </button>
         )}
+      </div>
+
+      <div className="card">
+        <h2>Leaderboard</h2>
+        <LeaderboardSwitch client={client} label="On the leaderboard" />
       </div>
 
       <ClientPhotos clientId={client.id} />

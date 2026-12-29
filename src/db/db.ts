@@ -6,6 +6,10 @@ export interface Client {
   id: string;
   name: string;
   notes: string; // goals, injuries, anything from the paper folder
+  /** On the monthly leaderboard. Missing = no: everyone starts off it. */
+  onLeaderboard?: boolean;
+  /** Shown on the leaderboard instead of "Alex S." */
+  nickname?: string;
   archived: 0 | 1; // IndexedDB can't index true/false, so 0/1 is used
   createdAt: number; // milliseconds since 1970 (Date.now())
   updatedAt: number;

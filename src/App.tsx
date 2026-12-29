@@ -7,6 +7,7 @@ import { ClientScreen } from './screens/ClientScreen';
 import { ProgramScreen } from './screens/ProgramScreen';
 import { SessionScreen } from './screens/SessionScreen';
 import { GroupSessionScreen } from './screens/GroupSessionScreen';
+import { LeaderboardScreen } from './screens/LeaderboardScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { UpdateBanner } from './components/UpdateBanner';
 import { navigate, useRoute, type Route } from './lib/route';
@@ -15,6 +16,7 @@ const tabs: { label: string; route: Route; matches: Route['name'][] }[] = [
   { label: 'Today', route: { name: 'today' }, matches: ['today', 'group'] },
   { label: 'Clients', route: { name: 'clients' }, matches: ['clients', 'client', 'program', 'session'] },
   { label: 'To Do', route: { name: 'todo' }, matches: ['todo'] },
+  { label: 'Leaderboard', route: { name: 'leaderboard' }, matches: ['leaderboard'] },
   { label: 'Settings', route: { name: 'settings' }, matches: ['settings'] },
 ];
 
@@ -32,6 +34,8 @@ function CurrentScreen({ route }: { route: Route }) {
       return <SessionScreen key={route.sessionId} clientId={route.clientId} sessionId={route.sessionId} />;
     case 'todo':
       return <TodoScreen />;
+    case 'leaderboard':
+      return <LeaderboardScreen />;
     case 'settings':
       return <SettingsScreen />;
     default:

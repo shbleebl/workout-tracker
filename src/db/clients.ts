@@ -38,6 +38,11 @@ export async function setArchived(id: string, archived: boolean): Promise<void> 
   await db.clients.update(id, { archived: archived ? 1 : 0, updatedAt: Date.now() });
 }
 
+/** Puts a client on or off the leaderboard, or changes the name it shows. */
+export async function setLeaderboard(id: string, change: { onLeaderboard?: boolean; nickname?: string }): Promise<void> {
+  await db.clients.update(id, { ...change, updatedAt: Date.now() });
+}
+
 export function getClient(id: string) {
   return db.clients.get(id);
 }

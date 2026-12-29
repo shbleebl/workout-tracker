@@ -14,6 +14,7 @@ export type Route =
   /** A group session; clientId picks whose tab is showing. */
   | { name: 'group'; id: string; clientId?: string }
   | { name: 'todo' }
+  | { name: 'leaderboard' }
   | { name: 'settings' };
 
 export function parseRoute(hash: string): Route {
@@ -29,6 +30,7 @@ export function parseRoute(hash: string): Route {
       ? { name: 'group', id: decodeURIComponent(parts[1]), clientId: decodeURIComponent(parts[2]) }
       : { name: 'group', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'settings') return { name: 'settings' };
+  if (parts[0] === 'leaderboard') return { name: 'leaderboard' };
   if (parts[0] === 'todo') return { name: 'todo' };
   return { name: 'today' };
 }
@@ -47,6 +49,8 @@ export function routeToHash(route: Route): string {
       return '#/clients';
     case 'settings':
       return '#/settings';
+    case 'leaderboard':
+      return '#/leaderboard';
     case 'todo':
       return '#/todo';
     default:

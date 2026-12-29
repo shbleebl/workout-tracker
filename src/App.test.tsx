@@ -878,3 +878,26 @@ it('adds homework on the calendar and ticks it off at the next session', async (
   fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
   expect(await within(calendar).findByRole('button', { name: 'Edit Bike ride' })).toHaveTextContent('Extra');
 });
+
+it('puts a client on the leaderboard with a nickname', async () => {
+  const { addClient } = await import('./db/clients');
+  const { createProgram } = await import('./db/programs');
+  const { finishSession, startSession } = await import('./db/sessions');
+  const c = await addClient({ name: 'Alex Sample' });
+  const p = await createProgram(c.id, 'Day A');
+  await finishSession((await startSession(c.id, p.id)).id);
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Leaderboard' }));
+  expect(await screen.findByText(/No one is on the leaderboard yet/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose clients' }));
+  const sheet = screen.getByRole('dialog');
+  fireEvent.click(await within(sheet).findByRole('checkbox', { name: /Alex Sample/ }));
+  const nickname = await within(sheet).findByLabelText('Nickname for Alex Sample');
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Overall' })).toHaveTextContent('Alex S.3 points'));
+  expect(nickname).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Who’s in (1)' }));
+  fireEvent.change(await screen.findByLabelText('Nickname for Alex Sample'), { target: { value: 'Tiger' } });
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Most sessions' })).toHaveTextContent('1. Tiger1 session'));
+});

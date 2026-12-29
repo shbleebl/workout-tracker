@@ -1,4 +1,4 @@
-import type { DistanceUnit, ExerciseType, WeightMode } from '../db/db';
+import type { DistanceUnit, ExerciseType, SetTarget, WeightMode } from '../db/db';
 
 /** 45 -> "0:45", 90 -> "1:30", 3725 -> "1:02:05" */
 export function formatDuration(totalSeconds: number): string {
@@ -45,13 +45,21 @@ interface Targets {
   seconds: number;
   distance: number;
   distanceUnit: DistanceUnit;
+  setTargets?: SetTarget[];
 }
 
 /**
  * A one-line summary like "3 × 10 @ 135 lb". Inside a superset the rounds are
  * shown on the superset, so `withSets: false` leaves out the "3 × ".
+ * With different values per set, each set is written out: "8 @ 135 lb, 6 @ 145 lb".
  */
 export function formatTarget(t: Targets, { withSets = true } = {}): string {
+  if (t.setTargets?.length) {
+    const own = t.setTargets;
+    return Array.from({ length: withSets ? t.sets : own.length }, (_, i) =>
+      formatTarget({ ...t, ...(own[i] ?? own[own.length - 1]), setTargets: undefined }, { withSets: false }),
+    ).join(', ');
+  }
   const sets = withSets ? `${t.sets} × ` : '';
   switch (t.type) {
     case 'weight':

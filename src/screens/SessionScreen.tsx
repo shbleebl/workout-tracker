@@ -497,7 +497,7 @@ export function SessionScreen({ clientId, sessionId, group }: { clientId: string
         <ExerciseNotesSheet
           name={session.entries[notesFor].name}
           initial={session.entries[notesFor].notes}
-          savesToProgram={!finished}
+          savesToProgram={allSessions.find((x) => x.programId === session.programId)?.id === sessionId}
           onCancel={() => setNotesFor(null)}
           onSave={async (text) => {
             await setEntryNotes(sessionId, notesFor, text);

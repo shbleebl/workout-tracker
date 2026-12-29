@@ -31,7 +31,7 @@ export function ExerciseNotesSheet({
         />
       </label>
       <p className="muted field-help">
-        {savesToProgram ? 'Also saved to the program, so it’s here next time.' : 'Changes this past session only, not the program.'}
+        {savesToProgram ? 'Also saved to the program, so it’s here next time.' : 'Changes this older session only, not the program.'}
       </p>
       <div className="sheet-actions">
         <button type="button" className="btn" onClick={onCancel}>

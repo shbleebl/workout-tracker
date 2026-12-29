@@ -1,6 +1,18 @@
-import { db, type DistanceUnit, type ExerciseType, type Program, type ProgramExercise, type Superset, type WeightMode } from '../db/db';
+import {
+  db,
+  type DistanceUnit,
+  type ExerciseType,
+  type Program,
+  type ProgramExercise,
+  type Session,
+  type SetTarget,
+  type Superset,
+  type WeightMode,
+} from '../db/db';
 import { cleanExercise, listProgramItems, type ExerciseInput } from '../db/programs';
+import { buildEntry, lastSessionOf } from '../db/sessions';
 import { formatDuration, formatTarget } from './format';
+import { formatSetShort } from './history';
 
 /**
  * Sharing programs, two ways:
@@ -13,7 +25,10 @@ export const SHARE_FORMAT = 'workout-tracker-programs';
 export const SHARE_VERSION = 1;
 
 /** An exercise as it travels in a shared file (no ids, no client). */
-export type SharedExercise = Omit<ExerciseInput, 'groupId'>;
+export type SharedExercise = Omit<ExerciseInput, 'groupId'> & {
+  /** Only when the sets differ; otherwise the single values say it all. */
+  setTargets?: SetTarget[];
+};
 export type SharedItem =
   | { kind: 'exercise'; exercise: SharedExercise }
   | { kind: 'superset'; rounds: number; restSeconds: number; exercises: SharedExercise[] };
@@ -28,20 +43,25 @@ export interface SharedFile {
   programs: SharedProgram[];
 }
 
-function toShared(e: ProgramExercise): SharedExercise {
+/**
+ * An exercise with the weights and reps of the program's most recent session,
+ * set by set: the same values the next session would start with. Never logged:
+ * the program's own targets. Notes come from the program, which session edits update.
+ */
+function toShared(e: ProgramExercise, setCount: number, last?: Session): SharedExercise {
+  const entry = buildEntry(e, setCount, null, last?.entries.find((x) => x.exerciseId === e.id));
+  const sets: SetTarget[] = entry.sets.map(({ done: _done, ...values }) => values);
+  const allSame = new Set(entry.sets.map((x) => formatSetShort(entry, x))).size === 1;
   return {
     name: e.name,
     type: e.type,
     sets: e.sets,
-    reps: e.reps,
     weightMode: e.weightMode,
-    weightLb: e.weightLb,
-    weightLabel: e.weightLabel,
-    seconds: e.seconds,
-    distance: e.distance,
+    ...sets[0],
     distanceUnit: e.distanceUnit,
     notes: e.notes,
     restSeconds: e.restSeconds,
+    ...(allSame ? {} : { setTargets: sets }),
   };
 }
 
@@ -51,15 +71,16 @@ export async function collectPrograms(programIds: string[]): Promise<SharedProgr
   for (const id of programIds) {
     const program = await db.programs.get(id);
     if (!program) continue;
+    const last = await lastSessionOf(program.clientId, id);
     const items: SharedItem[] = [];
     for (const item of await listProgramItems(id)) {
-      if (item.kind === 'exercise') items.push({ kind: 'exercise', exercise: toShared(item.exercise) });
+      if (item.kind === 'exercise') items.push({ kind: 'exercise', exercise: toShared(item.exercise, item.exercise.sets, last) });
       else if (item.exercises.length)
         items.push({
           kind: 'superset',
           rounds: item.superset.rounds,
           restSeconds: item.superset.restSeconds,
-          exercises: item.exercises.map(toShared),
+          exercises: item.exercises.map((e) => toShared(e, item.superset.rounds, last)),
         });
     }
     out.push({ name: program.name, items });
@@ -145,6 +166,17 @@ function readExercise(v: unknown): SharedExercise {
     restSeconds: num(e.restSeconds),
     groupId: null,
   });
+  if (Array.isArray(e.setTargets) && e.setTargets.length) {
+    const pos = (v: unknown) => Math.max(0, num(v));
+    const setTargets = e.setTargets.slice(0, 50).map((x: Record<string, unknown> | null) => ({
+      reps: Math.round(pos(x?.reps)),
+      weightLb: pos(x?.weightLb),
+      weightLabel: str(x?.weightLabel).trim() || clean.weightLabel,
+      seconds: Math.round(pos(x?.seconds)),
+      distance: pos(x?.distance),
+    }));
+    return { ...clean, setTargets };
+  }
   return clean;
 }
 

@@ -630,7 +630,7 @@ it('shares programs from a client page and imports them on another', async () =>
   expect(within(d).getByRole('radio', { name: /The client/ })).toBeChecked();
   fireEvent.click(within(d).getByRole('button', { name: 'Share 1 program' }));
   expect(await within(d).findByText('Copied. Paste it into a text message.')).toBeInTheDocument();
-  expect(writeText).toHaveBeenCalledWith('Day A\n1. Goblet squat: 3 × 10 @ 35 lb');
+  expect(writeText).toHaveBeenCalledWith('Day A\n1. Goblet squat: 3 × 10 @ 35 lb\n   Heels on plates');
   fireEvent.click(within(d).getByRole('button', { name: 'Cancel' }));
 
   // Import a file on Blair's page

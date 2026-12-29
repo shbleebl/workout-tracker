@@ -2,7 +2,9 @@ import { db, type ProgramExercise, type Session, type SessionEntry, type SetLog,
 import { addExercise, addSuperset, getProgram, listProgramItems, type ExerciseInput, type SupersetInput } from './programs';
 
 /** The set values a program exercise asks for. */
-function targetSet(ex: ProgramExercise): SetLog {
+function targetSet(ex: ProgramExercise, i: number): SetLog {
+  const own = ex.setTargets?.[i] ?? ex.setTargets?.[ex.setTargets.length - 1];
+  if (own) return { ...own, done: false };
   return {
     reps: ex.reps,
     weightLb: ex.weightLb,
@@ -18,11 +20,11 @@ function targetSet(ex: ProgramExercise): SetLog {
  * exercise in the last session (set by set), or from the program's targets if
  * it hasn't been done before. The number of sets comes from the program.
  */
-function buildEntry(ex: ProgramExercise, setCount: number, groupRest: number | null, previous?: SessionEntry): SessionEntry {
+export function buildEntry(ex: ProgramExercise, setCount: number, groupRest: number | null, previous?: SessionEntry): SessionEntry {
   const prevSets = previous?.sets ?? [];
   const sets = Array.from({ length: Math.max(1, setCount) }, (_, i) => {
     const prev = prevSets[i] ?? prevSets[prevSets.length - 1];
-    const base = prev ?? targetSet(ex);
+    const base = prev ?? targetSet(ex, i);
     return {
       reps: base.reps,
       weightLb: base.weightLb,
@@ -166,9 +168,9 @@ export function removeRound(sessionId: string, groupId: string) {
 }
 
 /**
- * Changes an exercise's notes (e.g. seat height). While the session is in
- * progress the program's exercise is updated too, so the notes are there next
- * time. Editing a finished session leaves the program alone: its notes may be newer.
+ * Changes an exercise's notes (e.g. seat height). In the program's most recent
+ * session the program's exercise is updated too, so the notes are there next
+ * time and when sharing. Editing an older session leaves the program alone.
  */
 export async function setEntryNotes(sessionId: string, entryIndex: number, notes: string): Promise<void> {
   await db.transaction('rw', db.sessions, db.exercises, async () => {
@@ -179,7 +181,7 @@ export async function setEntryNotes(sessionId: string, entryIndex: number, notes
     entry.notes = notes.trim();
     s.updatedAt = now;
     await db.sessions.put(s);
-    if (s.finishedAt === null) await db.exercises.update(entry.exerciseId, { notes: entry.notes, updatedAt: now });
+    if ((await lastSessionOf(s.clientId, s.programId))?.id === s.id) await db.exercises.update(entry.exerciseId, { notes: entry.notes, updatedAt: now });
   });
 }
 

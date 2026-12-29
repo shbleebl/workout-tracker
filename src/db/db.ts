@@ -28,6 +28,15 @@ export type WeightMode = 'lb' | 'label';
 // One exercise in a program, with its targets. Every exercise keeps all target
 // fields, and its type decides which ones are shown. That way switching type
 // back and forth while editing doesn't lose numbers.
+/** The values for one set. */
+export interface SetTarget {
+  reps: number;
+  weightLb: number;
+  weightLabel: string;
+  seconds: number;
+  distance: number;
+}
+
 export interface ProgramExercise {
   id: string;
   programId: string;
@@ -48,6 +57,8 @@ export interface ProgramExercise {
   distanceUnit: DistanceUnit;
   notes: string; // e.g. machine settings: "Seat 4, arms 2"
   restSeconds: number; // default rest after a set; 0 = no default. Unused inside a superset.
+  /** Different values per set, from an imported program. Used until the exercise has been logged here. */
+  setTargets?: SetTarget[];
   createdAt: number;
   updatedAt: number;
 }

@@ -198,6 +198,9 @@ export async function updateExercise(id: string, input: ExerciseInput): Promise<
     if (!existing) return;
     const clean = cleanExercise(input);
     const changes: Partial<ProgramExercise> = { ...clean, updatedAt: Date.now() };
+    // New targets typed in replace any set-by-set values from an import.
+    const targets = ['type', 'reps', 'weightMode', 'weightLb', 'weightLabel', 'seconds', 'distance', 'distanceUnit'] as const;
+    if (targets.some((k) => clean[k] !== existing[k])) changes.setTargets = undefined;
     if (clean.groupId !== existing.groupId) {
       changes.position = clean.groupId ? await nextGroupPosition(clean.groupId) : await nextTopPosition(existing.programId);
     }

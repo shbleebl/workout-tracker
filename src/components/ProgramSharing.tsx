@@ -20,7 +20,7 @@ type Audience = 'client' | 'trainer';
 export function ShareProgramsSheet({ programs, onClose }: { programs: ProgramSummary[]; onClose: () => void }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(programs.map((p) => p.id)));
   const [audience, setAudience] = useState<Audience>('client');
-  const [notes, setNotes] = useState(false);
+  const [notes, setNotes] = useState(true);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const chosen = programs.filter((p) => picked.has(p.id));
@@ -55,6 +55,7 @@ export function ShareProgramsSheet({ programs, onClose }: { programs: ProgramSum
 
   return (
     <Sheet title="Share programs" wide onCancel={onClose} onSubmit={share}>
+      <p className="muted hint">Sends the weights and reps from each program’s most recent session.</p>
       <ul className="list share-programs">
         {programs.map((p) => {
           const on = picked.has(p.id);
@@ -105,7 +106,7 @@ export function ShareProgramsSheet({ programs, onClose }: { programs: ProgramSum
         </button>
       ) : (
         <p className="muted hint">
-          They save the file, then tap Import on a client’s page in their app. Sessions, photos and the client’s name are not included.
+          Exercise notes are included. They save the file, then tap Import on a client’s page in their app. Sessions, photos and the client’s name are not included.
         </p>
       )}
 

@@ -1,9 +1,11 @@
 import { db } from '../db/db';
 import { addClient } from '../db/clients';
 import { addExercise, addSuperset, createProgram, defaultExercise, listProgramItems, listPrograms } from '../db/programs';
+import { finishSession, setEntryNotes, startSession, updateSet } from '../db/sessions';
+import { updateExercise } from '../db/programs';
 import { collectPrograms, importPrograms, makeShareFile, programsAsText, readShareFile, shareFileName } from './share';
 
-beforeEach(() => Promise.all(['clients', 'programs', 'exercises', 'supersets'].map((t) => db.table(t).clear())));
+beforeEach(() => Promise.all(['clients', 'programs', 'exercises', 'supersets', 'sessions'].map((t) => db.table(t).clear())));
 
 async function sampleProgram() {
   const c = await addClient({ name: 'Alex Sample' });
@@ -75,4 +77,62 @@ it('names the file after the programs', () => {
   expect(shareFileName(['Day A', 'Day B'])).toBe('Day A + Day B.workout.json');
   expect(shareFileName(['A/B'])).toBe('A-B.workout.json');
   expect(shareFileName(['1', '2', '3', '4'])).toBe('4 programs.workout.json');
+});
+
+it('shares the weights, reps and notes of the most recent session', async () => {
+  const { c, p } = await sampleProgram();
+  const older = await startSession(c.id, p.id);
+  await updateSet(older.id, 0, 0, { weightLb: 40 });
+  await finishSession(older.id);
+  await db.sessions.update(older.id, { startedAt: older.startedAt - 1000 });
+
+  const s = await startSession(c.id, p.id);
+  // Goblet squat: 45×8, 50×6, 50×6. Superset push-ups: 12 every round. Row: Blue band.
+  await updateSet(s.id, 0, 0, { weightLb: 45, reps: 8 });
+  await updateSet(s.id, 0, 1, { weightLb: 50, reps: 6 });
+  await updateSet(s.id, 0, 2, { weightLb: 50, reps: 6 });
+  for (const r of [0, 1, 2]) {
+    await updateSet(s.id, 1, r, { reps: 12 });
+    await updateSet(s.id, 2, r, { weightLabel: 'Blue band' });
+  }
+  await setEntryNotes(s.id, 0, 'Heels flat');
+  await finishSession(s.id);
+  await setEntryNotes(s.id, 2, 'Seat 7'); // corrected after finishing: still the most recent
+
+  const shared = await collectPrograms([p.id]);
+  expect(programsAsText(shared, { notes: true })).toBe(
+    [
+      'Day A',
+      '1. Goblet squat: 8 @ 45 lb, 6 @ 50 lb, 6 @ 50 lb · rest 1:30',
+      '   Heels flat',
+      '2. Superset, 3 rounds · rest 1:00 after each round',
+      '   a. Push-up: 12 reps',
+      '   b. Row: 12 @ Blue band',
+      '      Seat 7',
+      '3. Plank: 2 × 0:45',
+      '4. Row machine: 1 × 500 m',
+    ].join('\n'),
+  );
+
+  // The other trainer's first session starts with the same sets
+  const other = await addClient({ name: 'Blair Sample' });
+  const [copy] = await importPrograms(other.id, readShareFile(makeShareFile(shared)).programs);
+  const first = await startSession(other.id, copy.id);
+  expect(first.entries[0].sets.map((x) => [x.weightLb, x.reps, x.done])).toEqual([
+    [45, 8, false],
+    [50, 6, false],
+    [50, 6, false],
+  ]);
+  expect(first.entries.map((e) => e.notes)).toEqual(['Heels flat', '', 'Seat 7', '', '']);
+  // Sharing it on before anyone trains keeps the sets too
+  await db.sessions.delete(first.id);
+  expect(await collectPrograms([copy.id])).toEqual(shared);
+
+  // Typing a new target on the program page replaces the set-by-set values
+  const ex = (await db.exercises.where('programId').equals(copy.id).toArray()).find((e) => e.name === 'Goblet squat')!;
+  await updateExercise(ex.id, { ...ex, notes: 'New note' });
+  expect((await db.exercises.get(ex.id))?.setTargets).toHaveLength(3);
+  await updateExercise(ex.id, { ...ex, weightLb: 60 });
+  expect((await db.exercises.get(ex.id))?.setTargets).toBeUndefined();
+  expect((await startSession(other.id, copy.id)).entries[0].sets.map((x) => x.weightLb)).toEqual([60, 60, 60]);
 });

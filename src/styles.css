@@ -400,10 +400,11 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
 }
 .day-name .list-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .day-live { color: var(--success-text); font-weight: 600; }
-.day-times { display: flex; align-items: center; gap: 8px; }
+.day-times { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; width: 324px; flex: none; }
+.time-warning { flex-basis: 100%; color: var(--danger-text); font-size: 0.8rem; font-weight: 600; }
 .time-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.75rem; color: var(--muted); font-weight: 600; }
 .time-field input {
-  min-height: 52px; width: 130px; font-size: 1.05rem; padding: 0 10px; border: 1px solid var(--border);
+  min-height: 52px; width: 146px; font-family: inherit; font-size: 1.05rem; padding: 0 10px; border: 1px solid var(--border);
   border-radius: 10px; background: var(--card); color: var(--text); font-variant-numeric: tabular-nums;
 }
 .day-action { min-width: 110px; }
@@ -536,3 +537,27 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; }
   background: none; text-align: left; cursor: pointer;
 }
 .notes-edit { flex: none; color: var(--primary); font-size: 0.9rem; font-weight: 600; }
+
+/* ---- Today: now and next cards, and breaks ---- */
+.now-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.now-card {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 18px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+}
+.now-client { background: var(--accent-soft); border-color: var(--accent-mid); }
+.now-free { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); }
+.now-when { font-size: 0.9rem; font-weight: 600; }
+.now-title { font-size: 1.6rem; line-height: 1.2; overflow-wrap: anywhere; }
+.now-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
+.now-foot .day-action:only-child { margin-left: auto; }
+.day-break {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px;
+  background: var(--success-bg); color: var(--success-text); font-weight: 600;
+}
+.day-name .list-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Held upright there isn't room for everything on one line: the name gets its own. */
+@media (orientation: portrait) {
+  .day-row { flex-wrap: wrap; row-gap: 4px; }
+  .day-row .day-name { order: -1; flex-basis: 100%; }
+  .day-row .day-times { margin-right: auto; }
+}

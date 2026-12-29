@@ -739,3 +739,40 @@ it('back returns to Today for a client or session opened from Today, else to whe
   fireEvent.click(await screen.findByRole('button', { name: '‹ Clients' }));
   expect(await screen.findByRole('heading', { name: 'Clients' })).toBeInTheDocument();
 });
+
+it('Today works out breaks from the times, and shows now and next', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 15, 10, 20) });
+  try {
+    const { addClient } = await import('./db/clients');
+    const { addToDay, setTimes, dateKey } = await import('./db/today');
+    for (const [name, start, end] of [
+      ['Alex Sample', '09:00', '10:00'],
+      ['Blair Sample', '10:00', '11:00'],
+      ['Casey Sample', '12:30', '13:30'],
+    ]) {
+      const c = await addClient({ name });
+      await setTimes((await addToDay(dateKey(), c.id)).id, { start, end });
+    }
+    render(<App />);
+    const now = await screen.findByRole('region', { name: 'Now' });
+    await waitFor(() => expect(now).toHaveTextContent('Blair Sample'));
+    expect(now).toHaveTextContent('40 min left');
+    expect(screen.getByRole('region', { name: 'Next break' })).toHaveTextContent('1 h 30 min');
+    expect(screen.getByText(/^Break,/)).toHaveTextContent(/11:00.*12:30/);
+
+    // Typing a new finish time changes the break straight away
+    fireEvent.change(screen.getByLabelText('Blair Sample finish time'), { target: { value: '12:00' } });
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Now' })).toHaveTextContent('1 h 40 min left'));
+    expect(screen.getByRole('region', { name: 'Next break' })).toHaveTextContent(/12:00 PM30 min/);
+    // A finish before the start is pointed out, and the break before it still shows
+    fireEvent.change(screen.getByLabelText('Casey Sample finish time'), { target: { value: '01:30' } });
+    expect(await screen.findByText(/Finish is before start/)).toBeInTheDocument();
+    expect(screen.getByText(/^Break,/)).toHaveTextContent(/12:00.*12:30/);
+    // Back to back: no break left
+    fireEvent.change(screen.getByLabelText('Casey Sample start time'), { target: { value: '12:00' } });
+    await waitFor(() => expect(screen.queryByText(/^Break,/)).toBeNull());
+    expect(screen.getByRole('region', { name: 'Next break' })).toHaveTextContent('No more breaks');
+  } finally {
+    vi.useRealTimers();
+  }
+});

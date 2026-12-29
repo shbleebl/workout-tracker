@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DayClient } from '../db/db';
 import { listClients } from '../db/clients';
 import { listPrograms } from '../db/programs';
 import { activeSession, startSession } from '../db/sessions';
-import { addDays, addToDay, clearPastDays, dateKey, isGroupRow, listDay, moveInDay, removeFromDay, setDayPeople, setTimes } from '../db/today';
+import { addDays, addToDay, clearPastDays, dateKey, formatTime, isGroupRow, listDay, moveInDay, removeFromDay, setDayPeople, setTimes } from '../db/today';
 import { Sheet } from '../components/Sheet';
 import { AddGroupSheet, DayPeopleSheet, peopleSummary } from '../components/GroupSheets';
 import { db } from '../db/db';
 import { navigate, sessionRoute } from '../lib/route';
 import { StartGroupSheet } from '../components/StartGroupSheet';
 import { activeGroupSessionFor } from '../db/groupSessions';
+import { dayStatus, findBreaks, finishBeforeStart, formatMinutes, toTime, type Break } from '../lib/daySchedule';
 
 /** Today's date key. Changes at midnight (and when the app comes back after being away). */
 function useTodayKey() {
@@ -33,6 +34,22 @@ function useTodayKey() {
     void clearPastDays(key);
   }, [key]);
   return key;
+}
+
+/** Minutes since midnight, kept current while the screen is open. */
+function useNowMinutes() {
+  const read = () => new Date().getHours() * 60 + new Date().getMinutes();
+  const [now, setNow] = useState(read);
+  useEffect(() => {
+    const tick = () => setNow(read());
+    const timer = setInterval(tick, 5000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
+  return now;
 }
 
 function longDate(key: string) {
@@ -67,6 +84,11 @@ function TimeFields({ item, name }: { item: DayClient; name: string }) {
         <span>Finish</span>
         <input type="time" aria-label={`${name} finish time`} value={item.end} onChange={(e) => setTimes(item.id, { end: e.target.value })} />
       </label>
+      {finishBeforeStart(item) && (
+        <span className="time-warning" role="alert">
+          Finish is before start. Check AM/PM.
+        </span>
+      )}
     </div>
   );
 }
@@ -76,6 +98,182 @@ const RemoveButton = ({ item, name }: { item: DayClient; name: string }) => (
     ✕
   </button>
 );
+
+/** Start or Resume for a group. `label` names the group where the button stands apart from its row. */
+function GroupAction({ item, name, label }: { item: DayClient; name: string; label?: string }) {
+  const [starting, setStarting] = useState(false);
+  const running = useLiveQuery(async () => (await activeGroupSessionFor(item.clientIds)) ?? null, [item.clientIds.join()]);
+  const aria = (verb: string) => (label ? `${verb} ${label}` : undefined);
+  return (
+    <>
+      {running ? (
+        <button className="btn btn-primary day-action" aria-label={aria('Resume')} onClick={() => navigate({ name: 'group', id: running })}>
+          Resume
+        </button>
+      ) : (
+        <button className="btn btn-primary day-action" aria-label={aria('Start')} disabled={item.clientIds.length === 0} onClick={() => setStarting(true)}>
+          Start
+        </button>
+      )}
+      {starting && (
+        <StartGroupSheet
+          name={name}
+          clientIds={item.clientIds}
+          onCancel={() => setStarting(false)}
+          onStarted={(id) => navigate({ name: 'group', id })}
+        />
+      )}
+    </>
+  );
+}
+
+/** Start (asking which program if there are several) or Resume for one client. */
+function ClientAction({ clientId, name, label }: { clientId: string; name: string; label?: string }) {
+  const active = useLiveQuery(async () => (await activeSession(clientId)) ?? null, [clientId]);
+  const programs = useLiveQuery(() => listPrograms(clientId), [clientId]);
+  const [choosing, setChoosing] = useState(false);
+  const aria = (verb: string) => (label ? `${verb} ${label}` : undefined);
+
+  async function start(programId: string) {
+    const s = await startSession(clientId, programId);
+    navigate({ name: 'session', clientId: clientId, sessionId: s.id });
+  }
+
+  return (
+    <>
+      {active ? (
+        <button className="btn btn-primary day-action" aria-label={aria('Resume')} onClick={() => navigate(sessionRoute(active))}>
+          Resume
+        </button>
+      ) : (
+        <button
+          className="btn btn-primary day-action"
+          aria-label={aria('Start')}
+          disabled={!programs || programs.length === 0}
+          title={programs?.length === 0 ? 'This client has no programs yet' : undefined}
+          onClick={() => (programs!.length === 1 ? start(programs![0].id) : setChoosing(true))}
+        >
+          Start
+        </button>
+      )}
+      {choosing && programs && (
+        <Sheet title={`Start a session for ${name}`} onCancel={() => setChoosing(false)}>
+          <ul className="list">
+            {programs.map((p) => (
+              <li key={p.id}>
+                <button type="button" className="list-row" onClick={() => start(p.id)}>
+                  <span className="list-title">{p.name}</span>
+                  <span className="list-sub">
+                    {p.exerciseCount} exercise{p.exerciseCount === 1 ? '' : 's'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="sheet-actions">
+            <button type="button" className="btn" onClick={() => setChoosing(false)}>
+              Cancel
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+const timeOf = (min: number) => formatTime(toTime(min));
+
+/** Two cards above today's list: who's on now (or that you're free), and what comes next. */
+function NowAndNext({ list, names }: { list: DayClient[]; names: Map<string, string> | undefined }) {
+  const now = useNowMinutes();
+  const status = dayStatus(list, now);
+  if (!status) return null;
+  const itemOf = (id: string) => list.find((x) => x.id === id)!;
+  const nameOf = (item: DayClient) => (isGroupRow(item) ? item.name || 'Group' : (names?.get(item.clientIds[0]) ?? 'Unknown client'));
+  const action = (item: DayClient) =>
+    isGroupRow(item) ? (
+      <GroupAction key={item.id} item={item} name={nameOf(item)} label={nameOf(item)} />
+    ) : (
+      <ClientAction key={item.id} clientId={item.clientIds[0]} name={nameOf(item)} label={nameOf(item)} />
+    );
+
+  if (status.kind === 'done') {
+    return (
+      <div className="now-next">
+        <section className="now-card now-free" aria-label="Now">
+          <span className="now-when">No more clients today</span>
+          <strong className="now-title">Done for the day</strong>
+        </section>
+      </div>
+    );
+  }
+  if (status.kind === 'free') {
+    const next = itemOf(status.next.id);
+    return (
+      <div className="now-next">
+        <section className="now-card now-free" aria-label="Now">
+          <span className="now-when">
+            {status.onBreak ? 'On a break' : 'Free'} until {timeOf(status.next.start)}
+          </span>
+          <strong className="now-title">{formatMinutes(status.next.start - now)} left</strong>
+        </section>
+        <section className="now-card" aria-label="Next">
+          <span className="now-when">
+            Next, {timeOf(status.next.start)}
+            {status.next.end !== null && ` – ${timeOf(status.next.end)}`}
+          </span>
+          <strong className="now-title">{nameOf(next)}</strong>
+          <div className="now-foot">{action(next)}</div>
+        </section>
+      </div>
+    );
+  }
+  const { current, nextBreak, dayEnds } = status;
+  return (
+    <div className="now-next">
+      {current.map((slot) => {
+        const item = itemOf(slot.id);
+        return (
+          <section key={slot.id} className="now-card now-client" aria-label="Now">
+            <span className="now-when">
+              Now, {slot.end === null ? `from ${timeOf(slot.start)}` : `until ${timeOf(slot.end)}`}
+            </span>
+            <strong className="now-title">{nameOf(item)}</strong>
+            <div className="now-foot">
+              <span>{slot.end === null ? 'No finish time' : `${formatMinutes(slot.end - now)} left`}</span>
+              {action(item)}
+            </div>
+          </section>
+        );
+      })}
+      <section className="now-card now-free" aria-label="Next break">
+        {nextBreak ? (
+          <>
+            <span className="now-when">Next break, {timeOf(nextBreak.start)}</span>
+            <strong className="now-title">{formatMinutes(nextBreak.end - nextBreak.start)}</strong>
+            <span>Back at {timeOf(nextBreak.end)}</span>
+          </>
+        ) : (
+          <>
+            <span className="now-when">No more breaks</span>
+            <strong className="now-title">{dayEnds === null ? 'Last client' : `Done at ${timeOf(dayEnds)}`}</strong>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function BreakRow({ gap }: { gap: Break }) {
+  return (
+    <li className="day-break">
+      <span>
+        Break, {timeOf(gap.start)} – {timeOf(gap.end)}
+      </span>
+      <strong>{formatMinutes(gap.end - gap.start)}</strong>
+    </li>
+  );
+}
 
 /** A group training together: one row, one time, one Start for everyone. */
 function GroupRow({
@@ -92,8 +290,6 @@ function GroupRow({
   isToday: boolean;
 }) {
   const [editing, setEditing] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const running = useLiveQuery(async () => (await activeGroupSessionFor(item.clientIds)) ?? null, [item.clientIds.join()]);
   const name = item.name || 'Group';
   return (
     <li className="day-row day-group">
@@ -107,25 +303,8 @@ function GroupRow({
         </span>
       </button>
       <TimeFields item={item} name={name} />
-      {isToday &&
-        (running ? (
-          <button className="btn btn-primary day-action" onClick={() => navigate({ name: 'group', id: running })}>
-            Resume
-          </button>
-        ) : (
-          <button className="btn btn-primary day-action" disabled={item.clientIds.length === 0} onClick={() => setStarting(true)}>
-            Start
-          </button>
-        ))}
+      {isToday && <GroupAction item={item} name={name} />}
       <RemoveButton item={item} name={name} />
-      {starting && (
-        <StartGroupSheet
-          name={name}
-          clientIds={item.clientIds}
-          onCancel={() => setStarting(false)}
-          onStarted={(id) => navigate({ name: 'group', id })}
-        />
-      )}
       {editing && (
         <DayPeopleSheet
           title={`Who’s in ${name}`}
@@ -156,13 +335,6 @@ function DayRow({
 }) {
   const clientId = item.clientIds[0];
   const active = useLiveQuery(async () => (await activeSession(clientId)) ?? null, [clientId]);
-  const programs = useLiveQuery(() => listPrograms(clientId), [clientId]);
-  const [choosing, setChoosing] = useState(false);
-
-  async function start(programId: string) {
-    const s = await startSession(clientId, programId);
-    navigate({ name: 'session', clientId: clientId, sessionId: s.id });
-  }
 
   return (
     <li className="day-row">
@@ -172,47 +344,8 @@ function DayRow({
         {active && <span className="list-sub day-live">Session in progress</span>}
       </button>
       <TimeFields item={item} name={name} />
-      {isToday &&
-        (active ? (
-          <button
-            className="btn btn-primary day-action"
-            onClick={() => navigate(sessionRoute(active))}
-          >
-            Resume
-          </button>
-        ) : (
-          <button
-            className="btn btn-primary day-action"
-            disabled={!programs || programs.length === 0}
-            title={programs?.length === 0 ? 'This client has no programs yet' : undefined}
-            onClick={() => (programs!.length === 1 ? start(programs![0].id) : setChoosing(true))}
-          >
-            Start
-          </button>
-        ))}
+      {isToday && <ClientAction clientId={clientId} name={name} />}
       <RemoveButton item={item} name={name} />
-
-      {choosing && programs && (
-        <Sheet title={`Start a session for ${name}`} onCancel={() => setChoosing(false)}>
-          <ul className="list">
-            {programs.map((p) => (
-              <li key={p.id}>
-                <button type="button" className="list-row" onClick={() => start(p.id)}>
-                  <span className="list-title">{p.name}</span>
-                  <span className="list-sub">
-                    {p.exerciseCount} exercise{p.exerciseCount === 1 ? '' : 's'}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="sheet-actions">
-            <button type="button" className="btn" onClick={() => setChoosing(false)}>
-              Cancel
-            </button>
-          </div>
-        </Sheet>
-      )}
     </li>
   );
 }
@@ -262,6 +395,7 @@ export function TodayScreen() {
   const list = useLiveQuery(() => listDay(date), [date]);
   const names = useLiveQuery(async () => new Map((await db.clients.toArray()).map((c) => [c.id, c.name])), []);
   const [adding, setAdding] = useState<'client' | 'group' | null>(null);
+  const breaks = new Map(findBreaks(list ?? []).map((b) => [b.beforeId, b]));
 
   return (
     <section>
@@ -291,22 +425,25 @@ export function TodayScreen() {
           {which === 'today' ? 'No clients on today’s list yet.' : 'Nothing planned for tomorrow yet.'}
         </p>
       )}
+      {list && which === 'today' && <NowAndNext list={list} names={names} />}
       {list && list.length > 0 && (
         <ul className="list day-list">
-          {list.map((item, i) =>
-            isGroupRow(item) ? (
-              <GroupRow key={item.id} item={item} names={names} index={i} count={list.length} isToday={which === 'today'} />
-            ) : (
-              <DayRow
-                key={item.id}
-                item={item}
-                index={i}
-                count={list.length}
-                name={names?.get(item.clientIds[0]) ?? 'Unknown client'}
-                isToday={which === 'today'}
-              />
-            ),
-          )}
+          {list.map((item, i) => (
+            <Fragment key={item.id}>
+              {breaks.has(item.id) && <BreakRow gap={breaks.get(item.id)!} />}
+              {isGroupRow(item) ? (
+                <GroupRow item={item} names={names} index={i} count={list.length} isToday={which === 'today'} />
+              ) : (
+                <DayRow
+                  item={item}
+                  index={i}
+                  count={list.length}
+                  name={names?.get(item.clientIds[0]) ?? 'Unknown client'}
+                  isToday={which === 'today'}
+                />
+              )}
+            </Fragment>
+          ))}
         </ul>
       )}
 
